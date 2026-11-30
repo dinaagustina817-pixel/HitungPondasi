@@ -370,6 +370,7 @@ object BeamCalculator {
         }
 
         rb.section("9. Ringkasan Penulangan") {
+            drawing(Drawings.beam(i, top, bot, topF, botF, sS, sF, g.perLayer, g.sc))
             table(listOf("Lokasi", "Atas", "Bawah", "Sengkang"), listOf(
                 listOf("Tumpuan", "$top D${fmt(i.db, 0)}", "$bot D${fmt(i.db, 0)}", "${i.legs}Ø${fmt(i.dStirrup, 0)}-${fmt(sS, 0)}"),
                 listOf("Lapangan", "$topF D${fmt(i.db, 0)}", "$botF D${fmt(i.db, 0)}", "${i.legs}Ø${fmt(i.dStirrup, 0)}-${fmt(sF, 0)}"),

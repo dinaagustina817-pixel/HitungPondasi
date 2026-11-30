@@ -88,6 +88,12 @@ private fun LineView(l: ReportLine) {
         is ReportLine.Chart -> Canvas(Modifier.fillMaxWidth().aspectRatio(1.1f).padding(vertical = 6.dp).background(Color.White)) {
             drawIntoCanvas { c -> ChartDraw.draw(c.nativeCanvas, l, 0f, 0f, size.width, size.height, size.width / 360f) }
         }
+        is ReportLine.Drawing -> Column(Modifier.padding(vertical = 6.dp)) {
+            Text(l.title, style = small, fontWeight = FontWeight.Bold)
+            Canvas(Modifier.fillMaxWidth().aspectRatio((l.width / l.height).toFloat()).background(Color.White)) {
+                drawIntoCanvas { c -> ChartDraw.drawing(c.nativeCanvas, l, 0f, 0f, size.width) }
+            }
+        }
         is ReportLine.Table -> Column(Modifier.padding(vertical = 4.dp)) {
             Text(l.header.joinToString(" | "), style = small, fontWeight = FontWeight.Bold)
             l.rows.forEach { Text(it.joinToString(" | "), style = small) }

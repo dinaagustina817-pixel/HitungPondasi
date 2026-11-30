@@ -66,6 +66,17 @@ private fun toObj(r: Report): dynamic {
                     lo.series = arr(l.series.map { se -> val x = obj(); x.name = se.name; x.dashed = se.dashed; x.xy = arr(se.xy.map { p -> arr(listOf(p.first, p.second)) }); x })
                     lo.points = arr(l.points.map { p -> val x = obj(); x.name = p.name; x.x = p.x; x.y = p.y; x.ok = p.ok; x })
                 }
+                is ReportLine.Drawing -> {
+                    lo.t = "d"; lo.title = l.title; lo.w = l.width; lo.h = l.height
+                    lo.items = arr(l.items.map { it ->
+                        when (it) {
+                            is ReportLine.Drawing.Rect -> arr(listOf("r", it.pen.name, it.x, it.y, it.w, it.h, it.t, it.r))
+                            is ReportLine.Drawing.Circle -> arr(listOf("c", it.pen.name, it.cx, it.cy, it.r, it.t))
+                            is ReportLine.Drawing.Line -> arr(listOf("l", it.pen.name, it.x1, it.y1, it.x2, it.y2, it.t))
+                            is ReportLine.Drawing.Text -> arr(listOf("t", it.anchor, it.x, it.y, it.size, it.bold, it.text))
+                        }
+                    })
+                }
             }
             lo
         })
@@ -158,7 +169,14 @@ private fun run(json: String, f: (dynamic) -> Report): String = try {
     )
     if (b(o, "auto")) inp = id.pondasi.core.FootplateCalculator.autoSize(inp)
         ?: throw IllegalArgumentException("tidak ditemukan ukuran yang memenuhi (maks. 8 m × 1.5 m)")
-    fromPondasi(id.pondasi.core.FootplateCalculator.calculate(inp).report, info(o))
+    val res = id.pondasi.core.FootplateCalculator.calculate(inp)
+    val rep = fromPondasi(res.report, info(o))
+    val drw = ReportSection("7. GAMBAR PENULANGAN", listOf(
+        Drawings.footplate(inp.lx, inp.ly, inp.bx, inp.by, inp.h, inp.df, inp.dPrime, inp.concrete.barDia, res.flexX.sUsed, res.flexY.sUsed),
+        ReportLine.Note("Denah: garis penuh = tulangan sejajar arah x (lapis paling bawah), garis putus-putus = tulangan sejajar arah y (lapis di atasnya)."),
+        ReportLine.Note("d' = ${fmt(inp.dPrime * 1000, 0)} mm diukur sampai titik berat tulangan. Stek kolom mengikuti tulangan kolom dan ditekuk ≥ 12D di dasar pondasi."),
+    ))
+    rep.copy(sections = rep.sections + drw)
 }
 
 @JsExport fun hitungBeban(json: String): String = try {

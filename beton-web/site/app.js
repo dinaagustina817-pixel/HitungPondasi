@@ -45,6 +45,7 @@
 <li>Tiap baris berisi <b>uraian</b>, <b>rumus</b> dan <b>nilai</b>. Baris kontrol berwarna hijau (aman) atau merah (tidak aman) dan menampilkan perbandingan, misalnya <code>Mu ≤ φMn</code>.</li>
 <li>Bila ada yang merah: perbesar penampang, tambah jumlah atau diameter tulangan, atau perkecil jarak sengkang, lalu tekan Hitung lagi. Kosongkan isian jumlah tulangan / jarak sengkang agar dihitung otomatis.</li>
 <li>Tab Kolom menampilkan diagram interaksi P–M; titik beban harus berada di dalam garis biru (φPn, φMn).</li>
+<li>Bagian <b>Ringkasan</b> / <b>Gambar penulangan</b> memuat gambar berskala: penampang balok (tumpuan dan lapangan), penampang kolom, denah tulangan pelat, serta denah dan potongan pondasi telapak. Gambar ikut tercetak ke PDF dan ikut tersalin (sebagai gambar) dengan tombol Salin laporan.</li>
 </ul></section>
 
 <section class="rs"><h3>4. Mendapatkan output (laporan PDF)</h3>
@@ -338,6 +339,70 @@
     return s + "</svg>";
   }
 
+  function drawSvg(d) {
+    const u = d.w / 640, f = (v) => +v.toFixed(1);
+    const px = (n) => `stroke-width="${f(n * u)}"`;
+    const sw = (tk, def) => tk > 0 ? `stroke-width="${f(tk)}"` : px(def);
+    let s = `<svg viewBox="0 0 ${f(d.w)} ${f(d.h)}" class="drw" style="max-width:${Math.round(Math.min(680, 460 * d.w / d.h))}px" role="img" aria-label="${esc(d.title)}">`;
+    for (const it of d.items) {
+      const k = it[0];
+      if (k === "t") {
+        const [, anchor, x, y, size, bold, text] = it;
+        s += `<text x="${f(x)}" y="${f(y)}" font-size="${f(size)}" text-anchor="${anchor}" class="dt${bold ? " b" : ""}">${esc(text)}</text>`;
+        continue;
+      }
+      const pen = it[1];
+      if (k === "r") {
+        const [, , x, y, w, h, tk, r] = it;
+        const st = pen === "CONCRETE" ? `class="d-conc" ${px(1.4)}` : pen === "DARK" ? `class="d-dark" ${px(1.4)}` : pen === "STIRRUP" ? `class="d-stir" ${sw(tk, 2)}` : `class="d-thin" ${px(1)}`;
+        s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${f(r)}" ${st}/>`;
+      } else if (k === "c") {
+        const [, , cx, cy, r, tk] = it;
+        const st = pen === "BAR" ? `class="d-bar"` : pen === "CONCRETE" ? `class="d-conc" ${px(1.4)}` : pen === "STIRRUP" ? `class="d-stir" ${sw(tk, 2)}` : `class="d-thin" ${px(1)}`;
+        s += `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" ${st}/>`;
+      } else if (k === "l") {
+        const [, , x1, y1, x2, y2, tk] = it;
+        const cls = { STIRRUP: "d-stir", BAR: "d-ink", DARK: "d-ink", SOIL: "d-ink", HIDDEN: "d-ink", THIN: "d-thin" }[pen] || "d-thin";
+        let st = `class="${cls}" ${sw(tk, pen === "THIN" ? 0.8 : 1.2)}`;
+        if (pen === "HIDDEN") st += ` stroke-dasharray="${f(7 * u)} ${f(4 * u)}"`;
+        if (pen === "SOIL") st += ` stroke-dasharray="${f(14 * u)} ${f(3 * u)}"`;
+        s += `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" ${st} stroke-linecap="round"/>`;
+      }
+    }
+    return s + "</svg>";
+  }
+
+  // Gambar SVG diubah ke PNG agar ikut tertempel di Word / Google Docs.
+  const SVG_CSS = ".dt{fill:#000;font-family:Arial,sans-serif}.dt.b{font-weight:700}.d-conc{fill:#ececec;stroke:#000}.d-dark{fill:#bbb;stroke:#000}" +
+    ".d-stir{fill:none;stroke:#1f4e5f}.d-bar{fill:#000}.d-ink{stroke:#000;fill:none}.d-thin{stroke:#555;fill:none}" +
+    ".ct{font:600 14px Arial;fill:#000}.tk{font:11px Arial;fill:#444}.gr{stroke:#e6e6e6}.fr{fill:none;stroke:#bbb}.ax{stroke:#444}" +
+    ".s-nom{fill:none;stroke:#666;stroke-width:1.5;stroke-dasharray:5 4}.s-des{fill:none;stroke:#1f4e5f;stroke-width:2.2}.p-ok{fill:#2e7d32}.p-ng{fill:#c62828}.pl{font:500 11px Arial}.t-ok{fill:#2e7d32}.t-ng{fill:#c62828}";
+  function svgToPng(svg) {
+    return new Promise((resolve) => {
+      const vb = svg.viewBox.baseVal, w = 640, h = Math.round(640 * vb.height / vb.width);
+      const c = svg.cloneNode(true);
+      c.setAttribute("xmlns", "http://www.w3.org/2000/svg"); c.setAttribute("width", w); c.setAttribute("height", h);
+      const st = document.createElementNS("http://www.w3.org/2000/svg", "style"); st.textContent = SVG_CSS; c.insertBefore(st, c.firstChild);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const cv = document.createElement("canvas"); cv.width = w * 2; cv.height = h * 2;
+          const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+          resolve(`<img src="${cv.toDataURL("image/png")}" width="${w}" height="${h}" alt="">`);
+        } catch (e) { resolve(""); }
+      };
+      img.onerror = () => resolve("");
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(c));
+    });
+  }
+  async function reportHtmlWithImages(el) {
+    const clone = el.cloneNode(true);
+    const orig = el.querySelectorAll("svg.drw, svg.chart"), copies = clone.querySelectorAll("svg.drw, svg.chart");
+    const imgs = await Promise.all([...orig].map(svgToPng));
+    copies.forEach((s, k) => { const span = document.createElement("span"); span.innerHTML = imgs[k]; s.replaceWith(span.firstChild || span); });
+    return clone.innerHTML;
+  }
+
   function lineHtml(l) {
     switch (l.t) {
       case "v": return `<div class="lv"><span class="lab">${esc(l.label)}</span><span class="fml">${l.formula ? esc(l.formula) + " =" : ""}</span><span class="val">${esc(l.value)}${l.unit ? ` <em>${esc(l.unit)}</em>` : ""}</span></div>`;
@@ -345,6 +410,7 @@
       case "c": return `<div class="lc ${l.ok ? "ok" : "ng"}"><span class="lab">${esc(l.label)}</span><span class="cmp">${esc(l.demand)} ${esc(l.op)} ${esc(l.capacity)}</span><span class="st">${esc(l.status)}</span></div>`;
       case "t": return `<div class="tw"><table class="rt"><thead><tr>${l.header.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${l.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
       case "g": return `<figure>${chartSvg(l)}</figure>`;
+      case "d": return `<figure class="fd"><figcaption>${esc(l.title)}</figcaption>${drawSvg(l)}</figure>`;
     }
     return "";
   }
@@ -425,10 +491,10 @@
     $("#copy").addEventListener("click", async () => {
       const el = $("#report"), btn = $("#copy");
       const css = "body{font-family:Arial,sans-serif;font-size:10pt}table{border-collapse:collapse}td,th{border:1px solid #999;padding:2px 6px}h3{background:#dbe7ea;color:#1f4e5f;padding:2px 6px}.ok{background:#e4f2ea}.ng{background:#f8e3e1}";
-      const html = `<html><head><meta charset="utf-8"><style>${css}</style></head><body>${el.innerHTML}</body></html>`;
+      const htmlP = reportHtmlWithImages(el).then((body) => new Blob([`<html><head><meta charset="utf-8"><style>${css}</style></head><body>${body}</body></html>`], { type: "text/html" }));
       try {
         if (window.ClipboardItem && navigator.clipboard.write) {
-          await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([el.innerText], { type: "text/plain" }) })]);
+          await navigator.clipboard.write([new ClipboardItem({ "text/html": htmlP, "text/plain": new Blob([el.innerText], { type: "text/plain" }) })]);
         } else await navigator.clipboard.writeText(el.innerText);
         btn.textContent = "Tersalin ✓ tempel ke Word / Google Docs";
       } catch (e) {

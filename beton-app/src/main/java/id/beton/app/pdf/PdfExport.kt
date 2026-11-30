@@ -104,6 +104,16 @@ object PdfExport {
                     ChartDraw.draw(c, l, M, y - 8f, W - 2 * M, ch)
                     y += ch + 4f
                 }
+                is ReportLine.Drawing -> {
+                    var dwW = W - 2 * M
+                    var dh = (dwW * l.height / l.width).toFloat()
+                    val maxH = 520f
+                    if (dh > maxH) { dwW *= maxH / dh; dh = maxH }
+                    ensure(dh + LH + 8f)
+                    c.drawText(l.title, M, y, bold); y += 4f
+                    ChartDraw.drawing(c, l, M + (W - 2 * M - dwW) / 2, y, dwW)
+                    y += dh + LH
+                }
                 is ReportLine.Table -> {
                     val n = l.header.size
                     val cw = (W - 2 * M) / n

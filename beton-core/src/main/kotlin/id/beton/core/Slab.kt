@@ -161,6 +161,9 @@ object SlabCalculator {
                 listOf("x (bentang pendek, lapis luar)", "D${fmt(i.db, 0)} - ${fmt(sx, 0)}"),
                 listOf("y (bentang panjang, lapis dalam)", "D${fmt(i.db, 0)} - ${fmt(sy, 0)}"),
             ))
+            drawing(Drawings.slab(i, sx, sy))
+            note("Garis penuh = tulangan bawah; garis putus-putus = tulangan atas di tumpuan jepit, dipasang sepanjang ¼ bentang dari muka tumpuan.")
+            note("Tepi tebal = tumpuan jepit/menerus, tepi tipis = tumpuan sendi. Pada gambar hanya jalur tengah yang digambar; tulangan dipasang di seluruh panel.")
         }
         return SlabResult(i, qu, sx, sy, rb.build())
     }

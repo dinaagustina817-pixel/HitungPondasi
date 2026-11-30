@@ -43,6 +43,22 @@ sealed interface ReportLine {
         data class Series(val name: String, val xy: List<Pair<Double, Double>>, val dashed: Boolean = false)
         data class Point(val name: String, val x: Double, val y: Double, val ok: Boolean)
     }
+
+    /**
+     * Gambar teknik berskala (mis. penampang dan penulangan). Koordinat dalam mm,
+     * sumbu y ke bawah, kotak gambar [0, width] × [0, height]. Ukuran teks [Text.size]
+     * juga dalam mm sehingga gambar dapat diskalakan utuh.
+     */
+    data class Drawing(val title: String, val width: Double, val height: Double, val items: List<Item>) : ReportLine {
+        enum class Pen { CONCRETE, DARK, STIRRUP, BAR, HIDDEN, THIN, SOIL }
+        sealed interface Item
+        /** [t] = tebal garis (mm, 0 = garis tipis), [r] = jari-jari sudut. */
+        data class Rect(val x: Double, val y: Double, val w: Double, val h: Double, val pen: Pen, val t: Double = 0.0, val r: Double = 0.0) : Item
+        data class Circle(val cx: Double, val cy: Double, val r: Double, val pen: Pen, val t: Double = 0.0) : Item
+        data class Line(val x1: Double, val y1: Double, val x2: Double, val y2: Double, val pen: Pen, val t: Double = 0.0) : Item
+        /** [anchor]: "start", "middle", "end"; y = garis dasar teks. */
+        data class Text(val x: Double, val y: Double, val text: String, val size: Double, val anchor: String = "middle", val bold: Boolean = false) : Item
+    }
 }
 
 data class ReportSection(val title: String, val lines: List<ReportLine>)
@@ -69,6 +85,7 @@ data class Report(val title: String, val sections: List<ReportSection>, val proj
                     l.rows.forEach { appendLine("  " + it.joinToString(" | ")) }
                 }
                 is ReportLine.Chart -> appendLine("  [Grafik: ${l.title}]")
+                is ReportLine.Drawing -> appendLine("  [Gambar: ${l.title}]")
             }
         }
     }
@@ -100,6 +117,8 @@ internal class SectionBuilder(private val title: String) {
     fun table(header: List<String>, rows: List<List<String>>) { lines += ReportLine.Table(header, rows) }
 
     fun chart(c: ReportLine.Chart) { lines += c }
+
+    fun drawing(d: ReportLine.Drawing) { lines += d }
 
     fun build() = ReportSection(title, lines.toList())
 }

@@ -398,6 +398,7 @@ object ColumnCalculator {
                 listOf("Tulangan transversal luar lo", "Ø${fmt(i.dTie, 0)}-${fmt(sOut, 0)}"),
                 listOf("Rasio kapasitas maks", fmt(results.maxOf { it.ratio }, 3)),
             ))
+            drawing(Drawings.column(i, nBars, rhoG, sLo, sOut))
         }
 
         return ColumnResult(i, dgx, dgy, results, rhoG, sLo, sOut, rb.build())

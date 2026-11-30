@@ -24,18 +24,18 @@
   --accent-soft: #dbe7ea;
   --ok: #1f7a46; --ok-bg: #e4f2ea;
   --ng: #b3261e; --ng-bg: #f8e3e1;
-  --grid: #e6ebe9;
+  --grid: #e6ebe9; --conc: #e9eceb; --conc2: #b9c2c0;
   --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
   --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #141a19; --panel: #1c2423; --ink: #e5ebe9; --muted: #9aa8a5; --line: #33403e;
-  --accent: #7fb6c7; --accent-soft: #23373d; --ok: #6cc896; --ok-bg: #18301f; --ng: #f08a80; --ng-bg: #3a1d1a; --grid: #26302e;
+  --accent: #7fb6c7; --accent-soft: #23373d; --ok: #6cc896; --ok-bg: #18301f; --ng: #f08a80; --ng-bg: #3a1d1a; --grid: #26302e; --conc: #2a3432; --conc2: #4a5755;
   color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #141a19; --panel: #1c2423; --ink: #e5ebe9; --muted: #9aa8a5; --line: #33403e;
-  --accent: #7fb6c7; --accent-soft: #23373d; --ok: #6cc896; --ok-bg: #18301f; --ng: #f08a80; --ng-bg: #3a1d1a; --grid: #26302e;
+  --accent: #7fb6c7; --accent-soft: #23373d; --ok: #6cc896; --ok-bg: #18301f; --ng: #f08a80; --ng-bg: #3a1d1a; --grid: #26302e; --conc: #2a3432; --conc2: #4a5755;
   color-scheme: dark }
 * { box-sizing: border-box }
 html, body { margin: 0 }
@@ -114,6 +114,12 @@ input[type=checkbox] { width: auto; accent-color: var(--accent) }
 .rt th { background: var(--accent); color: var(--panel); font: 600 12px var(--f-body); padding: 5px 8px; text-align: left }
 .rt td { border-bottom: 1px solid var(--line); padding: 4px 8px; white-space: nowrap; background: var(--panel) }
 figure { margin: 10px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 6px }
+.fd figcaption { font: 600 13px var(--f-display); color: var(--ink); padding: 2px 4px 6px }
+.drw { width: 100%; max-width: 680px; height: auto; display: block; margin: 0 auto }
+.drw .dt { fill: var(--ink); font-family: var(--f-display) } .drw .dt.b { font-weight: 700 }
+.drw .d-conc { fill: var(--conc); stroke: var(--ink) } .drw .d-dark { fill: var(--conc2); stroke: var(--ink) }
+.drw .d-stir { fill: none; stroke: var(--accent) } .drw .d-bar { fill: var(--ink) }
+.drw .d-ink { stroke: var(--ink); fill: none } .drw .d-thin { stroke: var(--muted); fill: none }
 .chart { width: 100%; max-width: 680px; height: auto; display: block; margin: 0 auto }
 .chart .ct { font: 600 14px var(--f-display); fill: var(--ink) }
 .chart .tk { font: 11px var(--f-mono); fill: var(--muted) }
@@ -135,7 +141,7 @@ body.is-static .side { display: none }
 code { font: 12.5px var(--f-mono); background: var(--accent-soft); padding: 0 4px; border-radius: 3px }
 @media print {
   @page { size: A4; margin: 14mm }
-  :root { --bg: #fff; --panel: #fff; --ink: #000; --muted: #444; --line: #bbb; --grid: #fff; --accent: #1f4e5f; --accent-soft: #e8eff1; color-scheme: light }
+  :root { --bg: #fff; --panel: #fff; --ink: #000; --muted: #444; --line: #bbb; --grid: #fff; --conc: #ececec; --conc2: #bbb; --accent: #1f4e5f; --accent-soft: #e8eff1; color-scheme: light }
   body { padding: 0; font-size: 11px }
   .top, nav, .side, #actions { display: none !important }
   main { display: block; margin: 0 }

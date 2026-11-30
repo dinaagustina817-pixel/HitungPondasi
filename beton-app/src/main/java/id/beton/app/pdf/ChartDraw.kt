@@ -76,5 +76,60 @@ object ChartDraw {
         }
     }
 
+    /** Menggambar [ReportLine.Drawing] berskala selebar [width] px; tinggi = width·h/w. */
+    fun drawing(c: Canvas, d: ReportLine.Drawing, left: Float, top: Float, width: Float) {
+        val k = width / d.width.toFloat()
+        val u = d.width.toFloat() / 640f                 // 1 px nominal dalam mm gambar
+        fun X(v: Double) = left + v.toFloat() * k
+        fun Y(v: Double) = top + v.toFloat() * k
+        fun w(t: Double, defPx: Float) = (if (t > 0) t.toFloat() else defPx * u) * k
+        val ink = Color.BLACK; val accent = Color.rgb(31, 78, 95)
+        fun stroke(col: Int, sw: Float, dash: FloatArray? = null) = Paint().apply {
+            color = col; style = Paint.Style.STROKE; strokeWidth = sw; isAntiAlias = true; strokeCap = Paint.Cap.ROUND
+            if (dash != null) pathEffect = DashPathEffect(dash, 0f)
+        }
+        fun fill(col: Int) = Paint().apply { color = col; style = Paint.Style.FILL; isAntiAlias = true }
+        val conc = Color.rgb(236, 236, 236); val dark = Color.rgb(187, 187, 187); val thin = Color.rgb(85, 85, 85)
+        for (it in d.items) when (it) {
+            is ReportLine.Drawing.Rect -> {
+                val r = it.r.toFloat() * k
+                when (it.pen) {
+                    ReportLine.Drawing.Pen.CONCRETE, ReportLine.Drawing.Pen.DARK -> {
+                        c.drawRoundRect(X(it.x), Y(it.y), X(it.x + it.w), Y(it.y + it.h), r, r, fill(if (it.pen == ReportLine.Drawing.Pen.DARK) dark else conc))
+                        c.drawRoundRect(X(it.x), Y(it.y), X(it.x + it.w), Y(it.y + it.h), r, r, stroke(ink, w(0.0, 1.4f)))
+                    }
+                    ReportLine.Drawing.Pen.STIRRUP -> c.drawRoundRect(X(it.x), Y(it.y), X(it.x + it.w), Y(it.y + it.h), r, r, stroke(accent, w(it.t, 2f)))
+                    else -> c.drawRect(X(it.x), Y(it.y), X(it.x + it.w), Y(it.y + it.h), stroke(thin, w(0.0, 1f)))
+                }
+            }
+            is ReportLine.Drawing.Circle -> when (it.pen) {
+                ReportLine.Drawing.Pen.BAR -> c.drawCircle(X(it.cx), Y(it.cy), it.r.toFloat() * k, fill(ink))
+                ReportLine.Drawing.Pen.CONCRETE -> {
+                    c.drawCircle(X(it.cx), Y(it.cy), it.r.toFloat() * k, fill(conc))
+                    c.drawCircle(X(it.cx), Y(it.cy), it.r.toFloat() * k, stroke(ink, w(0.0, 1.4f)))
+                }
+                ReportLine.Drawing.Pen.STIRRUP -> c.drawCircle(X(it.cx), Y(it.cy), it.r.toFloat() * k, stroke(accent, w(it.t, 2f)))
+                else -> c.drawCircle(X(it.cx), Y(it.cy), it.r.toFloat() * k, stroke(thin, w(0.0, 1f)))
+            }
+            is ReportLine.Drawing.Line -> {
+                val p = when (it.pen) {
+                    ReportLine.Drawing.Pen.STIRRUP -> stroke(accent, w(it.t, 1.2f))
+                    ReportLine.Drawing.Pen.THIN -> stroke(thin, w(it.t, 0.8f))
+                    ReportLine.Drawing.Pen.HIDDEN -> stroke(ink, w(it.t, 1.2f), floatArrayOf(7 * u * k, 4 * u * k))
+                    ReportLine.Drawing.Pen.SOIL -> stroke(ink, w(it.t, 1.2f), floatArrayOf(14 * u * k, 3 * u * k))
+                    else -> stroke(ink, w(it.t, 1.2f))
+                }
+                c.drawLine(X(it.x1), Y(it.y1), X(it.x2), Y(it.y2), p)
+            }
+            is ReportLine.Drawing.Text -> {
+                val p = Paint().apply {
+                    color = ink; isAntiAlias = true; textSize = it.size.toFloat() * k; isFakeBoldText = it.bold
+                    textAlign = when (it.anchor) { "start" -> Paint.Align.LEFT; "end" -> Paint.Align.RIGHT; else -> Paint.Align.CENTER }
+                }
+                c.drawText(it.text, X(it.x), Y(it.y), p)
+            }
+        }
+    }
+
     private fun fmtAxis(v: Double): String = if (abs(v) >= 1000) String.format("%.0f", v) else String.format("%.0f", v)
 }
