@@ -21,6 +21,7 @@ import id.pondasi.core.BearingSource
 import id.pondasi.core.ConcreteParams
 import id.pondasi.core.FootplateCalculator
 import id.pondasi.core.FootplateInput
+import id.pondasi.core.FootingShear
 import id.pondasi.core.Report
 import id.pondasi.core.fmt
 
@@ -34,6 +35,7 @@ class FootplateForm {
     val qa = mutableStateOf("200"); val nOverride = mutableStateOf("")
     val dPrime = mutableStateOf("0.075"); val barDia = mutableStateOf("16"); val sMax = mutableStateOf("200")
     val phiFlex = mutableStateOf("0.9"); val beta1 = mutableStateOf("0.85"); val rhoMin = mutableStateOf("0.0018")
+    val useShear = mutableStateOf(false); val shearDia = mutableStateOf("10"); val shearFyt = mutableStateOf("420"); val shearS = mutableStateOf("")
     val layers = LayersState(
         listOf(
             LayerState("0", "2", "Lempung", "30", "8"),
@@ -53,6 +55,7 @@ class FootplateForm {
         pu = pu.req("Pu"), mux = mux.opt() ?: 0.0, muy = muy.opt() ?: 0.0,
         bearing = if (useSpt.value) BearingSource.Spt(layers.toLayers(), nOverride.opt()) else BearingSource.Manual(qa.req("qa")),
         dPrime = dPrime.req("d'"),
+        shear = if (useShear.value) FootingShear(shearDia.req("Ø sengkang"), shearFyt.req("fyt"), shearS.opt()) else null,
     )
 }
 
@@ -89,6 +92,16 @@ fun FootplateScreen(form: FootplateForm, onResult: (Report) -> Unit) {
             FieldRow { m -> NumField("Diameter tulangan", form.barDia, "mm", m); NumField("smax", form.sMax, "mm", m) }
             FieldRow { m -> NumField("φ lentur", form.phiFlex, "", m); NumField("β1", form.beta1, "", m) }
             NumField("ρmin", form.rhoMin)
+        }
+        SectionCard("Tulangan geser (opsional)") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(!form.useShear.value, { form.useShear.value = false }, label = { Text("Beton saja") })
+                FilterChip(form.useShear.value, { form.useShear.value = true }, label = { Text("Pakai sengkang") })
+            }
+            if (form.useShear.value) {
+                FieldRow { m -> NumField("Ø sengkang", form.shearDia, "mm", m); NumField("fyt", form.shearFyt, "MPa", m) }
+                NumField("Jarak sengkang (kosongkan = otomatis)", form.shearS, "mm")
+            }
         }
         error.value?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }
         info.value?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp)) }
