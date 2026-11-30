@@ -163,7 +163,7 @@
     },
     telapak: {
       name: "Pondasi Telapak", fn: "hitungTelapak",
-      desc: "Pondasi telapak (footplate): daya dukung tanah dari N-SPT, tegangan tanah, geser satu arah, geser pons, tulangan lentur.",
+      desc: "Pondasi telapak (footplate): daya dukung tanah dari N-SPT, tegangan tanah, geser satu arah, geser pons (opsional dengan sengkang), tulangan lentur.",
       table: { key: "layers", legend: "Data tanah SPT", add: "+ Tambah lapisan", when: (s) => s.bearing === "SPT",
         cols: [["z1", "z1", "m"], ["z2", "z2", "m"], ["desc", "Jenis tanah", ""], ["cu", "cu", "kN/m²"], ["n", "N-SPT", ""]],
         rows: () => DEFAULT_LAYERS,
@@ -189,6 +189,10 @@
         { k: "barDia", l: "Diameter tulangan", u: "mm", v: "16" }, { k: "sMax", l: "smax", u: "mm", v: "200" },
         { k: "phiFlex", l: "φ lentur", u: "", v: "0.9" }, { k: "beta1", l: "β1", u: "", v: "0.85" },
         { k: "rhoMin", l: "ρmin", u: "", v: "0.0018" },
+        { g: "Tulangan geser (opsional)" },
+        { k: "shear", l: "Pasang sengkang bila beton saja tidak cukup (pondasi bisa lebih tipis)", t: "chk", v: false, w: 2 },
+        { k: "shearDia", l: "Ø sengkang", u: "mm", v: "10" }, { k: "shearFyt", l: "fyt", u: "MPa", v: "420" },
+        { k: "shearS", l: "Jarak sengkang (kosong = otomatis)", u: "mm", v: "", w: 2 },
       ]),
     },
     penyaluran: {

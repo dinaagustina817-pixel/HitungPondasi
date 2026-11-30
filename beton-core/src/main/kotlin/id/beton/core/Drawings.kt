@@ -69,6 +69,9 @@ private fun innerPicks(n: Int, k: Int): List<Int> {
     return (1..k).map { j -> (j * (n - 1).toDouble() / (k + 1)).roundToInt().coerceIn(1, n - 2) }.distinct()
 }
 
+/** Tata letak sengkang pondasi (mm): jarak [s], baris pertama [s0], jumlah baris [lines], jarak kaki [legSpacing], jangkauan [reach] dari muka kolom. */
+data class FootStirrups(val dia: Double, val s: Double, val s0: Double, val lines: Int, val legSpacing: Double, val reach: Double)
+
 object Drawings {
 
     /** Penampang balok tumpuan dan lapangan. */
@@ -212,7 +215,8 @@ object Drawings {
      * tulangan yang sejajar arah x / y (mm).
      */
     fun footplate(lxM: Double, lyM: Double, bxM: Double, byM: Double, hM: Double, dfM: Double, coverM: Double,
-                  barDia: Double, sx: Double, sy: Double): Drawing {
+                  barDia: Double, sx: Double, sy: Double,
+                  stX: FootStirrups? = null, stY: FootStirrups? = null, stP: FootStirrups? = null): Drawing {
         val lx = lxM * 1000; val ly = lyM * 1000; val bx = bxM * 1000; val by = byM * 1000
         val h = hM * 1000; val df = dfM * 1000; val cv = coverM * 1000
         val gap = lx * 0.6
@@ -229,6 +233,32 @@ object Drawings {
         var x = ox + inset; while (x <= ox + lx - inset + 1e-6) { dw.line(x, oy + inset, x, oy + ly - inset, Pen.HIDDEN, t); x += sy }
         dw.rect(ox + (lx - bx) / 2, oy + (ly - by) / 2, bx, by, Pen.DARK)
         dw.text(ox + lx / 2, oy + ly / 2 + fs * 0.35, "kolom", k = 0.85)
+        val cxl = ox + (lx - bx) / 2; val cyt = oy + (ly - by) / 2
+        val mk = fs * 0.22
+        fun leg(x: Double, y: Double) = dw.rect(x - mk / 2, y - mk / 2, mk, mk, Pen.STIRRUP, mk * 0.35)
+        // sengkang pons: baris keliling kolom
+        if (stP != null) for (k in 0 until stP.lines) {
+            val r = stP.s0 + k * stP.s
+            val x1 = cxl - r; val x2 = cxl + bx + r; val y1 = cyt - r; val y2 = cyt + by + r
+            val nx = max(1, kotlin.math.ceil((x2 - x1) / stP.legSpacing).toInt()); val ny = max(1, kotlin.math.ceil((y2 - y1) / stP.legSpacing).toInt())
+            for (j in 0..nx) { val x = x1 + (x2 - x1) * j / nx; leg(x, y1); leg(x, y2) }
+            for (j in 1 until ny) { val y = y1 + (y2 - y1) * j / ny; leg(x1, y); leg(x2, y) }
+        }
+        // sengkang geser satu arah: baris sejajar muka kolom dari muka kolom s.d. tepi
+        fun oneWayPlan(st: FootStirrups, alongX: Boolean) {
+            val across = if (alongX) ly else lx
+            val nLeg = max(2, kotlin.math.ceil((across - 150) / st.legSpacing).toInt() + 1)
+            var r = st.s0
+            while (r <= st.reach - 50) {
+                for (side in listOf(-1, 1)) for (j in 0 until nLeg) {
+                    val t2 = 75 + (across - 150) * j / (nLeg - 1)
+                    if (alongX) leg(if (side < 0) cxl - r else cxl + bx + r, oy + t2) else leg(ox + t2, if (side < 0) cyt - r else cyt + by + r)
+                }
+                r += st.s
+            }
+        }
+        if (stX != null) oneWayPlan(stX, true)
+        if (stY != null) oneWayPlan(stY, false)
         dw.dimH(ox, ox + lx, oy + ly, fs * 1.2, "Lx = " + fmt(lxM) + " m")
         dw.dimV(oy, oy + ly, ox + lx, fs * 1.0, "Ly = " + fmt(lyM))
         // --- Potongan (arah x) ---
@@ -255,6 +285,23 @@ object Drawings {
             val dir = if (sx0 < px + lx / 2) -1 else 1
             dw.line(sx0, colTop + fs * 0.3, sx0, yb - barDia * 2, Pen.DARK, t)
             dw.line(sx0, yb - barDia * 2, sx0 + dir * max(12 * barDia, 200.0), yb - barDia * 2, Pen.DARK, t)
+        }
+        val anySt = stX ?: stP ?: stY
+        if (anySt != null) {
+            val yt = top + 50 + barDia / 2
+            dw.line(px + inset, yt, px + lx - inset, yt, Pen.BAR, t * 0.8)
+            val pos = mutableSetOf<Double>()
+            val sxs = stX ?: stP
+            if (sxs != null) {
+                var r = sxs.s0
+                val reach = if (stX != null) stX.reach - 50 else stP!!.s0 + (stP.lines - 1) * stP.s + 1
+                while (r <= reach) { pos += px + (lx - bx) / 2 - r; pos += px + (lx + bx) / 2 + r; r += sxs.s }
+            }
+            for (x0 in pos) if (x0 > px + inset && x0 < px + lx - inset) {
+                dw.line(x0, yt, x0, yb, Pen.STIRRUP, max(anySt.dia, fs * 0.1))
+            }
+            val lx0 = pos.filter { it < px + lx / 2 && it > px + inset }.maxOrNull()
+            if (lx0 != null) dw.leader(lx0, top + h * 0.45, px + lx * 0.2, top - fs * 1.2, "sengkang Ø${n0(anySt.dia)}-${n0(sxs?.s ?: anySt.s)}", "middle")
         }
         dw.leader(px + lx * 0.25, yb, px + lx * 0.25 - fs * 1.0, bot + fs * 2.3, "D${n0(barDia)}-${n0(sx)} arah x", "end")
         val dy = dots.lastOrNull { it < px + lx * 0.8 } ?: (px + lx * 0.7)

@@ -43,4 +43,17 @@ class FootplateTest {
         val smaller = FootplateCalculator.calculate(s.copy(lx = s.lx - 0.05, ly = s.ly - 0.05))
         assertTrue(!smaller.allOk || s.h > 0.3)
     }
+
+    @Test fun sengkangMenipiskanPondasi() {
+        val load = base.copy(pu = 2500.0, mux = 0.0, lx = 3.0, ly = 3.0, h = 0.3, bearing = BearingSource.Manual(400.0))
+        val plain = assertNotNull(FootplateCalculator.autoSize(load))
+        val withSt = assertNotNull(FootplateCalculator.autoSize(load.copy(shear = FootingShear(10.0, 420.0))))
+        val r = FootplateCalculator.calculate(withSt)
+        assertTrue(r.allOk)
+        assertTrue(withSt.h < plain.h, "dengan sengkang h = ${withSt.h}, tanpa = ${plain.h}")
+        assertTrue(r.stirrupPunch != null || r.stirrupX != null)
+        // tebal yang sama tanpa sengkang harus gagal
+        assertTrue(!FootplateCalculator.calculate(withSt.copy(shear = null)).allOk)
+        println("h tanpa sengkang = ${plain.h} (${plain.lx}), dengan sengkang = ${withSt.h} (${withSt.lx}); pons = ${r.stirrupPunch}; x = ${r.stirrupX}")
+    }
 }

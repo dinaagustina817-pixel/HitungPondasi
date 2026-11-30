@@ -166,13 +166,17 @@ private fun run(json: String, f: (dynamic) -> Report): String = try {
         pu = d(o, "pu", 0.0), mux = d(o, "mux", 0.0), muy = d(o, "muy", 0.0),
         bearing = if (useSpt) id.pondasi.core.BearingSource.Spt(layers, dn(o, "nOverride")) else id.pondasi.core.BearingSource.Manual(d(o, "qa", 200.0)),
         dPrime = d(o, "dPrime", 0.075),
+        shear = if (b(o, "shear")) id.pondasi.core.FootingShear(d(o, "shearDia", 10.0), d(o, "shearFyt", 420.0), dn(o, "shearS")) else null,
     )
     if (b(o, "auto")) inp = id.pondasi.core.FootplateCalculator.autoSize(inp)
         ?: throw IllegalArgumentException("tidak ditemukan ukuran yang memenuhi (maks. 8 m × 1.5 m)")
     val res = id.pondasi.core.FootplateCalculator.calculate(inp)
     val rep = fromPondasi(res.report, info(o))
-    val drw = ReportSection("7. GAMBAR PENULANGAN", listOf(
-        Drawings.footplate(inp.lx, inp.ly, inp.bx, inp.by, inp.h, inp.df, inp.dPrime, inp.concrete.barDia, res.flexX.sUsed, res.flexY.sUsed),
+    fun st(x: id.pondasi.core.StirrupLayout?) = x?.let { FootStirrups(it.dia, it.s, it.s0, it.lines, it.legSpacing, it.reach) }
+    val no = if (rep.sections.last().title.startsWith("7.")) 8 else 7
+    val drw = ReportSection("$no. GAMBAR PENULANGAN", listOf(
+        Drawings.footplate(inp.lx, inp.ly, inp.bx, inp.by, inp.h, inp.df, inp.dPrime, inp.concrete.barDia, res.flexX.sUsed, res.flexY.sUsed,
+            st(res.stirrupX), st(res.stirrupY), st(res.stirrupPunch)),
         ReportLine.Note("Denah: garis penuh = tulangan sejajar arah x (lapis paling bawah), garis putus-putus = tulangan sejajar arah y (lapis di atasnya)."),
         ReportLine.Note("d' = ${fmt(inp.dPrime * 1000, 0)} mm diukur sampai titik berat tulangan. Stek kolom mengikuti tulangan kolom dan ditekuk ≥ 12D di dasar pondasi."),
     ))
