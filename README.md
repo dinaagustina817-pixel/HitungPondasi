@@ -24,3 +24,25 @@ Acuan: SNI 2847 (beton) dan SNI 8460 (geoteknik). Hasil perhitungan wajib diperi
 ```
 
 GitHub Actions membangun APK otomatis pada setiap push (lihat tab *Actions* → artifact `HitungPondasi-apk`).
+
+---
+
+# Hitung Beton
+
+Aplikasi Android kedua di repo ini (`beton-core/` + `beton-app/`) untuk perhitungan beton bertulang
+menurut SNI 2847:2019, dengan laporan PDF langkah demi langkah seperti Hitung Pondasi.
+
+- **Balok persegi** (SRPMB / SRPMM / SRPMK): lentur tumpuan & lapangan dengan kompatibilitas regangan
+  (tulangan rangkap, dua lapis), φ dari regangan εt, As,min, syarat rasio momen ujung, geser desain kapasitas
+  (Mpr / Mn), Vc = 0 di sendi plastis SRPMK, jarak sengkang per sistem, torsi (ambang, kecukupan penampang, At/s, Al),
+  tinggi minimum. Jumlah tulangan & jarak sengkang otomatis atau input.
+- **Kolom persegi & lingkaran** (sengkang/spiral): diagram interaksi P–M (digambar di laporan), lentur dua arah
+  Bresler / kontur beban, pembesaran momen rangka tak bergoyang, kolom kuat–balok lemah, geser desain kapasitas,
+  tulangan pengekang Ash / ρs, lo, hx, so.
+
+```
+./gradlew :beton-core:test          # uji perhitungan
+./gradlew :beton-app:assembleDebug  # APK, perlu Android SDK
+```
+
+APK tersedia di GitHub Actions sebagai artifact `HitungBeton-apk`.

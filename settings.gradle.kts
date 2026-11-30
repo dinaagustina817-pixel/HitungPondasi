@@ -18,9 +18,9 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "HitungPondasi"
-include(":core")
+include(":core", ":beton-core")
 // Modul Android hanya disertakan bila Android SDK tersedia (lokal / GitHub Actions).
 val sdkAvailable = System.getenv("ANDROID_HOME") != null ||
     System.getenv("ANDROID_SDK_ROOT") != null ||
     file("local.properties").exists()
-if (sdkAvailable) include(":app")
+if (sdkAvailable) include(":app", ":beton-app")
