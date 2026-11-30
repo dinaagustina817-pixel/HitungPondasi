@@ -1,5 +1,5 @@
 /* Service worker Hitung Beton: simpan semua berkas agar aplikasi berjalan tanpa internet. */
-const CACHE = "hitung-beton-v1";
+const CACHE = "hitung-beton-v2";
 const FILES = ["./", "index.html", "app.js", "betoncore.js", "manifest.webmanifest", "icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

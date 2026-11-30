@@ -13,7 +13,10 @@ kotlin {
     }
     sourceSets {
         // Memakai ulang mesin perhitungan yang sama dengan aplikasi Android.
-        val jsMain by getting { kotlin.srcDir("../beton-core/src/main/kotlin") }
+        val jsMain by getting {
+            kotlin.srcDir("../beton-core/src/main/kotlin")
+            kotlin.srcDir("../core/src/main/kotlin")   // pondasi telapak dari Hitung Pondasi
+        }
     }
 }
 

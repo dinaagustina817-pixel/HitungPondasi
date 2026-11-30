@@ -38,7 +38,10 @@
       ]),
     },
     kolom: {
-      name: "Kolom", fn: "hitungKolom", loads: true,
+      name: "Kolom", fn: "hitungKolom",
+      table: { key: "loads", legend: "Kombinasi beban terfaktor", add: "+ Tambah kombinasi",
+        cols: [["name", "Nama", ""], ["pu", "Pu", "kN"], ["mux", "Mux", "kNm"], ["muy", "Muy", "kNm"], ["vux", "Vux", "kN"], ["vuy", "Vuy", "kN"]],
+        rows: () => DEFAULT_LOADS, blank: (n) => ({ name: "Komb. " + n, pu: "", mux: "0", muy: "0", vux: "0", vuy: "0" }) },
       desc: "Kolom persegi & lingkaran: diagram interaksi P–M, lentur dua arah, kelangsingan, geser, pengekangan.",
       fields: project.concat([
         { g: "Sistem & bahan" },
@@ -73,6 +76,36 @@
         { k: "sx", l: "s arah x", u: "mm", v: "" }, { k: "sy", l: "s arah y", u: "mm", v: "" },
       ]),
     },
+    telapak: {
+      name: "Pondasi Telapak", fn: "hitungTelapak",
+      desc: "Pondasi telapak (footplate): daya dukung tanah dari N-SPT, tegangan tanah, geser satu arah, geser pons, tulangan lentur.",
+      table: { key: "layers", legend: "Data tanah SPT", add: "+ Tambah lapisan", when: (s) => s.bearing === "SPT",
+        cols: [["z1", "z1", "m"], ["z2", "z2", "m"], ["desc", "Jenis tanah", ""], ["cu", "cu", "kN/m²"], ["n", "N-SPT", ""]],
+        rows: () => DEFAULT_LAYERS,
+        blank: (n, rows) => { const last = rows[rows.length - 1] || {}; const top = last.z2 || "0"; const t = parseFloat(String(top).replace(",", ".")); return { z1: top, z2: isNaN(t) ? "" : String(t + 2), desc: last.desc || "Lempung", cu: "0", n: "" }; } },
+      fields: project.concat([
+        { g: "Beban terfaktor" },
+        { k: "pu", l: "Gaya aksial Pu", u: "kN", v: "1000", w: 2 },
+        { k: "mux", l: "Mux", u: "kNm", v: "50" }, { k: "muy", l: "Muy", u: "kNm", v: "0" },
+        { g: "Dimensi" },
+        { k: "bx", l: "Kolom bx", u: "m", v: "0.4" }, { k: "by", l: "Kolom by", u: "m", v: "0.4" },
+        { k: "lx", l: "Pondasi Lx", u: "m", v: "2.4" }, { k: "ly", l: "Pondasi Ly", u: "m", v: "2.4" },
+        { k: "h", l: "Tebal h", u: "m", v: "0.5" }, { k: "df", l: "Kedalaman Df", u: "m", v: "1.5" },
+        { k: "ws", l: "γ tanah", u: "kN/m³", v: "17" },
+        { k: "alphaS", l: "Posisi kolom αs", t: "sel", v: "40", o: [["40", "Dalam (40)"], ["30", "Tepi (30)"], ["20", "Sudut (20)"]] },
+        { k: "auto", l: "Cari ukuran minimum otomatis (Lx = Ly, h)", t: "chk", v: false, w: 2 },
+        { g: "Daya dukung tanah" },
+        { k: "bearing", l: "Sumber", t: "sel", v: "SPT", o: [["SPT", "Dari data SPT (Meyerhof)"], ["MANUAL", "qa manual"]], w: 2 },
+        { k: "nOverride", l: "N rata-rata (kosong = otomatis)", u: "", v: "", spt: true, w: 2 },
+        { k: "qa", l: "Daya dukung izin qa", u: "kN/m²", v: "200", man: true, w: 2 },
+        { g: "Bahan & tulangan" },
+        { k: "fc", l: "fc'", u: "MPa", v: "25" }, { k: "fy", l: "fy", u: "MPa", v: "420" },
+        { k: "wc", l: "wc", u: "kN/m³", v: "24" }, { k: "dPrime", l: "d'", u: "m", v: "0.075" },
+        { k: "barDia", l: "Diameter tulangan", u: "mm", v: "16" }, { k: "sMax", l: "smax", u: "mm", v: "200" },
+        { k: "phiFlex", l: "φ lentur", u: "", v: "0.9" }, { k: "beta1", l: "β1", u: "", v: "0.85" },
+        { k: "rhoMin", l: "ρmin", u: "", v: "0.0018" },
+      ]),
+    },
     penyaluran: {
       name: "Penyaluran", fn: "hitungPenyaluran",
       desc: "Panjang penyaluran tarik, kait standar, tekan, dan sambungan lewatan.",
@@ -96,6 +129,12 @@
     { name: "Komb. 2", pu: "900", mux: "180", muy: "40", vux: "110", vuy: "50" },
   ];
 
+  const DEFAULT_LAYERS = [
+    { z1: "0", z2: "2", desc: "Lempung", cu: "30", n: "8" },
+    { z1: "2", z2: "4", desc: "Lempung", cu: "50", n: "12" },
+    { z1: "4", z2: "6", desc: "Pasir", cu: "0", n: "20" },
+  ];
+
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const store = {
@@ -109,7 +148,8 @@
     const saved = store.get("form:" + id) || {};
     const s = {};
     MODULES[id].fields.forEach((f) => { if (f.k) s[f.k] = saved[f.k] !== undefined ? saved[f.k] : f.v; });
-    if (MODULES[id].loads) s.loads = saved.loads || DEFAULT_LOADS.map((x) => Object.assign({}, x));
+    const tb = MODULES[id].table;
+    if (tb) s[tb.key] = saved[tb.key] || tb.rows().map((x) => Object.assign({}, x));
     state[id] = s;
   }
   // identitas proyek dipakai bersama
@@ -127,6 +167,7 @@
     const fid = `f-${id}-${f.k}`;
     const shape = s.shape || "RECT";
     if ((f.rect && shape !== "RECT") || (f.circ && shape === "RECT")) return "";
+    if ((f.spt && s.bearing !== "SPT") || (f.man && s.bearing === "SPT")) return "";
     const wide = f.w === 2 ? " wide" : "";
     if (f.t === "sel") {
       return `<label class="fld${wide}" for="${fid}"><span>${f.l}</span><select id="${fid}" data-k="${f.k}">${f.o.map(([v, t]) => `<option value="${v}"${s[f.k] === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
@@ -147,13 +188,14 @@
       else html += fieldHtml(current, f);
     });
     if (open) html += "</div></fieldset>";
-    if (m.loads) {
-      html += `<fieldset><legend>Kombinasi beban terfaktor</legend><div class="loads"><table><thead><tr><th>Nama</th><th>Pu <em>kN</em></th><th>Mux <em>kNm</em></th><th>Muy <em>kNm</em></th><th>Vux <em>kN</em></th><th>Vuy <em>kN</em></th><th></th></tr></thead><tbody>`;
-      state[current].loads.forEach((l, i) => {
-        html += `<tr>${["name", "pu", "mux", "muy", "vux", "vuy"].map((k) =>
-          `<td><input id="ld-${i}-${k}" data-l="${i}" data-lk="${k}" inputmode="${k === "name" ? "text" : "decimal"}" value="${esc(l[k] ?? "")}" aria-label="${k} ${i + 1}"></td>`).join("")}<td><button type="button" class="x" data-del="${i}" aria-label="Hapus baris ${i + 1}">×</button></td></tr>`;
+    const tb = m.table;
+    if (tb && (!tb.when || tb.when(state[current]))) {
+      html += `<fieldset><legend>${tb.legend}</legend><div class="loads"><table><thead><tr>${tb.cols.map(([, l, u]) => `<th>${l}${u ? ` <em>${u}</em>` : ""}</th>`).join("")}<th></th></tr></thead><tbody>`;
+      state[current][tb.key].forEach((l, i) => {
+        html += `<tr>${tb.cols.map(([k]) =>
+          `<td><input id="ld-${i}-${k}" data-l="${i}" data-lk="${k}" inputmode="${k === "name" || k === "desc" ? "text" : "decimal"}" value="${esc(l[k] ?? "")}" aria-label="${k} ${i + 1}"></td>`).join("")}<td><button type="button" class="x" data-del="${i}" aria-label="Hapus baris ${i + 1}">×</button></td></tr>`;
       });
-      html += `</tbody></table></div><button type="button" class="ghost" id="add-load">+ Tambah kombinasi</button></fieldset>`;
+      html += `</tbody></table></div><button type="button" class="ghost" id="add-load">${tb.add}</button></fieldset>`;
     }
     const form = $("#form");
     form.innerHTML = html;
@@ -163,19 +205,19 @@
         state[current][el.dataset.k] = el.type === "checkbox" ? el.checked : el.value;
         if (el.dataset.k === "project" || el.dataset.k === "engineer") shareProject(current);
         save();
-        if (el.dataset.k === "shape") renderForm();
+        if (el.dataset.k === "shape" || el.dataset.k === "bearing") renderForm();
       });
     });
     form.querySelectorAll("[data-l]").forEach((el) => el.addEventListener("input", () => {
-      state[current].loads[+el.dataset.l][el.dataset.lk] = el.value; save();
+      state[current][tb.key][+el.dataset.l][el.dataset.lk] = el.value; save();
     }));
     form.querySelectorAll("[data-del]").forEach((el) => el.addEventListener("click", () => {
-      state[current].loads.splice(+el.dataset.del, 1); save(); renderForm();
+      state[current][tb.key].splice(+el.dataset.del, 1); save(); renderForm();
     }));
     const add = $("#add-load");
     if (add) add.addEventListener("click", () => {
-      const n = state[current].loads.length + 1;
-      state[current].loads.push({ name: "Komb. " + n, pu: "", mux: "0", muy: "0", vux: "0", vuy: "0" }); save(); renderForm();
+      const rows = state[current][tb.key];
+      rows.push(tb.blank(rows.length + 1, rows)); save(); renderForm();
     });
   }
 
@@ -229,7 +271,7 @@
     r.sections.forEach((s) => s.lines.forEach((l) => { if (l.t === "c") checks.push(l); }));
     const ng = checks.filter((c) => !c.ok);
     const date = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-    let h = `<header class="rh"><div><p class="eyebrow">Laporan perhitungan · SNI 2847:2019</p><h2>${esc(r.title)}</h2>
+    let h = `<header class="rh"><div><p class="eyebrow">Laporan perhitungan</p><h2>${esc(r.title)}</h2>
       <dl class="meta">${r.project ? `<div><dt>Proyek</dt><dd>${esc(r.project)}</dd></div>` : ""}${r.element ? `<div><dt>Elemen</dt><dd>${esc(r.element)}</dd></div>` : ""}${r.engineer ? `<div><dt>Perencana</dt><dd>${esc(r.engineer)}</dd></div>` : ""}<div><dt>Tanggal</dt><dd>${date}</dd></div></dl></div>
       <div class="verdict ${!checks.length ? "info" : r.allOk ? "ok" : "ng"}"><strong>${!checks.length ? "Hasil perhitungan" : r.allOk ? "Semua kontrol aman" : ng.length + " kontrol tidak memenuhi"}</strong><span>${checks.length ? checks.length + " kontrol diperiksa" : "tanpa kontrol kapasitas"}</span></div></header>`;
     if (ng.length) h += `<ul class="nglist">${ng.map((c) => `<li><b>${esc(c.label)}</b>: ${esc(c.demand)} ${esc(c.op)} ${esc(c.capacity)} → ${esc(c.status)}</li>`).join("")}</ul>`;
@@ -258,7 +300,8 @@
     $("#reset").addEventListener("click", () => {
       const s = {};
       MODULES[current].fields.forEach((f) => { if (f.k) s[f.k] = f.v; });
-      if (MODULES[current].loads) s.loads = DEFAULT_LOADS.map((x) => Object.assign({}, x));
+      const tb = MODULES[current].table;
+      if (tb) s[tb.key] = tb.rows().map((x) => Object.assign({}, x));
       state[current] = s; save(); renderForm(); calc();
     });
     const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();

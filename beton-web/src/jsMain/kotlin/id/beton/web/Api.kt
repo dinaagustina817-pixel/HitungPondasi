@@ -29,6 +29,22 @@ private fun mat(o: dynamic, fc: Double, fyt: Double) = Materials(fc = d(o, "fc",
 private fun obj(): dynamic = js("({})")
 private fun arr(list: List<dynamic>): dynamic { val a: dynamic = js("[]"); list.forEach { a.push(it) }; return a }
 
+/** Mengubah laporan Hitung Pondasi ke bentuk laporan yang sama dengan Hitung Beton. */
+private fun fromPondasi(r: id.pondasi.core.Report, info: ProjectInfo): Report = Report(
+    r.title.lowercase().split(" ").joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }.replace("(footplate)", "(Footplate)"),
+    r.sections.map { s ->
+        ReportSection(s.title, s.lines.map { l ->
+            when (l) {
+                is id.pondasi.core.ReportLine.Value -> ReportLine.Value(l.label, l.formula, l.value, l.unit)
+                is id.pondasi.core.ReportLine.Note -> ReportLine.Note(l.text)
+                is id.pondasi.core.ReportLine.Check -> ReportLine.Check(l.label, l.demand, l.operator, l.capacity, l.ok, l.okText, l.ngText)
+                is id.pondasi.core.ReportLine.Table -> ReportLine.Table(l.header, l.rows)
+            }
+        })
+    },
+    info,
+)
+
 private fun toJs(r: Report): String {
     val o = obj()
     o.title = r.title
@@ -112,4 +128,33 @@ private fun run(json: String, f: (dynamic) -> Report): String = try {
         topBar = b(o, "top"), coating = Coating.valueOf(s(o, "coating", "NONE")), sideCoverHook = b(o, "sideCover"),
         confinedHook = b(o, "confined"), asRatio = d(o, "asRatio", 1.0), spliceFraction = d(o, "frac", 1.0),
     )).report
+}
+
+@JsExport fun hitungTelapak(json: String): String = run(json) { o ->
+    val useSpt = s(o, "bearing", "SPT") == "SPT"
+    val layers = mutableListOf<id.pondasi.core.SoilLayer>()
+    if (useSpt) {
+        val la = o.layers
+        val n = (la.length as Int)
+        require(n > 0) { "Data tanah SPT belum diisi" }
+        for (k in 0 until n) {
+            val l = la[k]
+            layers += id.pondasi.core.SoilLayer(d(l, "z1", 0.0), d(l, "z2", 0.0), s(l, "desc", "Tanah"), d(l, "cu", 0.0),
+                dn(l, "n") ?: throw IllegalArgumentException("N-SPT lapisan ${k + 1} belum diisi"))
+        }
+    }
+    var inp = id.pondasi.core.FootplateInput(
+        concrete = id.pondasi.core.ConcreteParams(
+            fc = d(o, "fc", 25.0), fy = d(o, "fy", 420.0), wc = d(o, "wc", 24.0), beta1 = d(o, "beta1", 0.85),
+            phiFlexure = d(o, "phiFlex", 0.9), rhoMin = d(o, "rhoMin", 0.0018), barDia = d(o, "barDia", 16.0), sMax = d(o, "sMax", 200.0),
+        ),
+        bx = d(o, "bx", 0.4), by = d(o, "by", 0.4), lx = d(o, "lx", 2.0), ly = d(o, "ly", 2.0), h = d(o, "h", 0.5),
+        df = d(o, "df", 1.5), ws = d(o, "ws", 17.0), alphaS = d(o, "alphaS", 40.0),
+        pu = d(o, "pu", 0.0), mux = d(o, "mux", 0.0), muy = d(o, "muy", 0.0),
+        bearing = if (useSpt) id.pondasi.core.BearingSource.Spt(layers, dn(o, "nOverride")) else id.pondasi.core.BearingSource.Manual(d(o, "qa", 200.0)),
+        dPrime = d(o, "dPrime", 0.075),
+    )
+    if (b(o, "auto")) inp = id.pondasi.core.FootplateCalculator.autoSize(inp)
+        ?: throw IllegalArgumentException("tidak ditemukan ukuran yang memenuhi (maks. 8 m × 1.5 m)")
+    fromPondasi(id.pondasi.core.FootplateCalculator.calculate(inp).report, info(o))
 }
