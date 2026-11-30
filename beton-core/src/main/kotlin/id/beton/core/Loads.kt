@@ -59,6 +59,16 @@ data class LoadInput(
     val tl: Double = 20.0,
     // Kolom yang ditinjau
     val position: ColumnPosition = ColumnPosition.INTERIOR,
+    // Balok yang ditinjau (lantai 2, yang terbesar gaya gempanya)
+    val beamAlongX: Boolean = true,
+    val beamEdge: Boolean = false,               // balok tepi (memikul satu panel pelat)
+    val beamEndSpan: Boolean = true,             // bentang ujung (true) atau bentang dalam
+)
+
+/** Gaya dalam terfaktor balok, siap dipakai di tab Balok. */
+data class BeamForces(
+    val muNegS: Double, val muPosS: Double, val muPosF: Double, val muNegF: Double,
+    val vuS: Double, val vuF: Double, val wu: Double, val ln: Double,
 )
 
 data class LoadCombo(val name: String, val pu: Double, val mux: Double, val muy: Double, val vux: Double, val vuy: Double)
@@ -68,6 +78,7 @@ data class LoadResult(
     val combos: List<LoadCombo>,
     val footing: LoadCombo,
     val baseShear: Double, val sds: Double, val sd1: Double, val w: Double,
+    val beam: BeamForces,
 )
 
 object LoadCalculator {
@@ -340,13 +351,61 @@ object LoadCalculator {
                 combos.map { listOf(it.name, fmt(it.pu, 1), fmt(it.mux), fmt(it.muy), fmt(it.vux), fmt(it.vuy)) })
         }
         val footing = combos.maxBy { it.pu }
-        rb.section("7. Ringkasan") {
+
+        // ---------- Balok ----------
+        var beam = BeamForces(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        rb.section("7. Gaya Dalam Balok (lantai 2), Metode Koefisien SNI 2847:2019 Ps. 6.5") {
+            val l = if (i.beamAlongX) i.sx else i.sy           // bentang as balok
+            val lp = if (i.beamAlongX) i.sy else i.sx          // bentang panel tegak lurus balok
+            val colAlong = (if (i.beamAlongX) i.colB else i.colH) / 1000
+            val ln = l - colAlong
+            val nSpan = if (i.beamAlongX) i.ncx - 1 else i.ncy - 1
+            text("Balok yang ditinjau", "", "${if (i.beamAlongX) "Arah x" else "Arah y"}, ${if (i.beamEdge) "balok tepi" else "balok dalam"}, ${if (i.beamEndSpan) "bentang ujung" else "bentang dalam"}")
+            value("Bentang as / bentang bersih", "l; ln = l − kolom", l, "m; ln = ${fmt(ln)} m")
+            val lShort = min(l, lp); val lLong = max(l, lp)
+            val panels = if (i.beamEdge) 1.0 else 2.0
+            val coefTrib = if (l >= lp) lShort / 2 * (1 - (lShort / lLong).pow(2) / 3) else lShort / 3
+            note(if (l >= lp) "Beban pelat ke balok berbentuk trapesium; lebar ekivalen momen = lx/2·[1 − ⅓(lx/ly)²] per panel."
+                 else "Beban pelat ke balok berbentuk segitiga; lebar ekivalen momen = lx/3 per panel.")
+            val bEq = value("Lebar ekivalen pelat yang dipikul", "be = ${fmt(panels, 0)} × ${fmt(coefTrib, 3)}", panels * coefTrib, "m", 3)
+            val self = value("Berat sendiri balok", "b·(h − t)·wc", i.beamB / 1000 * max(0.0, i.beamH - i.slab) / 1000 * i.wc, "kN/m", 3)
+            val wD = value("Beban mati balok", "wD = (pelat + SIDL + dinding)·be + berat balok", (slabW + i.sidl + i.wall) * bEq + self, "kN/m", 3)
+            val wL = value("Beban hidup balok", "wL = qL·be", qL * bEq, "kN/m", 3)
+            val wu1 = value("", "wu1 = 1.2wD + 1.6wL", 1.2 * wD + 1.6 * wL, "kN/m", 3)
+            val wuE = value("", "wuE = (1.2 + 0.2SDS)wD + 1.0wL", (1.2 + 0.2 * sds) * wD + wL, "kN/m", 3)
+            val wu2 = value("Beban gravitasi untuk geser kapasitas (tab Balok)", "wu = 1.2wD + 1.0wL", 1.2 * wD + wL, "kN/m", 3)
+            val cNeg = when { !i.beamEndSpan -> 11.0; nSpan <= 2 -> 9.0; else -> 10.0 }
+            val cPos = if (i.beamEndSpan) 14.0 else 16.0
+            val cV = if (i.beamEndSpan) 1.15 else 1.0
+            note("Koefisien: momen negatif tumpuan wu·ln²/${fmt(cNeg, 0)}, momen positif lapangan wu·ln²/${fmt(cPos, 0)}, geser ${fmt(cV, 2)}·wu·ln/2 (Tabel 6.5.2 dan 6.5.4). Syarat: ≥ 2 bentang hampir sama, beban merata, L ≤ 3D.")
+            // Momen gempa balok dari metode portal (joint lantai 2)
+            val nFrames = if (i.beamAlongX) i.ncy else i.ncx
+            val nIn = if (i.beamAlongX) i.ncx else i.ncy
+            val v1 = storyV[0] / nFrames / (2 * (nIn - 1))
+            val v2 = (if (n > 1) storyV[1] else 0.0) / nFrames / (2 * (nIn - 1))
+            val hAbove = if (n > 1) hs[1] else 0.0
+            val mE = value("Momen gempa balok di muka joint (metode portal)", "ME = Vtepi,1·0.4h1 + Vtepi,2·h2/2", v1 * 0.4 * hs[0] + v2 * hAbove / 2, "kNm")
+            val mGneg1 = wu1 * ln * ln / cNeg
+            val mGnegE = wuE * ln * ln / cNeg
+            val muNegS = value("Mu⁻ tumpuan", "maks(wu1·ln²/${fmt(cNeg, 0)}; wuE·ln²/${fmt(cNeg, 0)} + ρ·ME)", max(mGneg1, mGnegE + rho * mE), "kNm")
+            val wDmin = (0.9 - 0.2 * sds) * wD
+            val muPosS = value("Mu⁺ tumpuan (gempa membalik momen)", "maks(0; ρ·ME − (0.9 − 0.2SDS)wD·ln²/${fmt(cNeg, 0)})", max(0.0, rho * mE - wDmin * ln * ln / cNeg), "kNm")
+            val muPosF = value("Mu⁺ lapangan", "maks(wu1; wuE)·ln²/${fmt(cPos, 0)}", max(wu1, wuE) * ln * ln / cPos, "kNm")
+            value("Mu⁻ lapangan", "", 0.0, "kNm")
+            val vE = 2 * rho * mE / ln
+            val vuS = value("Vu tumpuan", "maks(${fmt(cV, 2)}·wu1·ln/2; ${fmt(cV, 2)}·wuE·ln/2 + 2ρME/ln)", max(cV * wu1 * ln / 2, cV * wuE * ln / 2 + vE), "kN")
+            val x = 2 * i.beamH / 1000
+            val vuF = value("Vu lapangan (2h dari muka tumpuan)", "maks(wu1; wuE)·(${fmt(cV, 2)}·ln/2 − 2h) + 2ρME/ln", max(0.0, max(wu1, wuE) * (cV * ln / 2 - x)) + vE, "kN")
+            note("Torsi Tu tidak dihitung di sini (balok tepi dapat menerima torsi kompatibilitas dari pelat); isi manual bila perlu.")
+            beam = BeamForces(muNegS, muPosS, muPosF, 0.0, vuS, vuF, wu2, ln)
+        }
+        rb.section("8. Ringkasan") {
             text("Pu maksimum", footing.name, fmt(footing.pu, 1) + " kN")
             val mMax = combos.maxBy { max(it.mux, it.muy) }
             text("Momen maksimum", mMax.name, "Mux ${fmt(mMax.mux)} / Muy ${fmt(mMax.muy)} kNm")
             text("Gaya geser dasar gempa", "V", fmt(v, 1) + " kN (${fmt(100 * v / wTot)}% W)")
             note("Hasil ini adalah perkiraan untuk pra-desain gedung beraturan. Untuk desain akhir gunakan analisis struktur 3D, cek ketidakberaturan, simpangan antar lantai dan efek P-Δ.")
         }
-        return LoadResult(rb.build(), combos, footing, v, sds, sd1, wTot)
+        return LoadResult(rb.build(), combos, footing, v, sds, sd1, wTot, beam)
     }
 }

@@ -41,6 +41,10 @@
         { k: "system", l: "Sistem rangka", t: "sel", o: SYS, v: "SRPMK" },
         { g: "Kolom yang ditinjau" },
         { k: "position", l: "Posisi kolom", t: "sel", v: "INTERIOR", w: 2, o: [["INTERIOR", "Kolom dalam"], ["EDGE_X", "Kolom tepi (ujung portal arah x)"], ["EDGE_Y", "Kolom tepi (ujung portal arah y)"], ["CORNER", "Kolom sudut"]] },
+        { g: "Balok yang ditinjau (lantai 2)" },
+        { k: "beamDir", l: "Arah balok", t: "sel", v: "X", o: [["X", "Arah x (bentang sx)"], ["Y", "Arah y (bentang sy)"]] },
+        { k: "beamLine", l: "Letak", t: "sel", v: "IN", o: [["IN", "Balok dalam"], ["EDGE", "Balok tepi"]] },
+        { k: "beamSpan", l: "Bentang", t: "sel", v: "END", w: 2, o: [["END", "Bentang ujung"], ["INT", "Bentang dalam"]] },
       ]),
     },
     balok: {
@@ -317,7 +321,7 @@
     const res = JSON.parse(core[m.fn](JSON.stringify(state[current])));
     last = res;
     renderReport(res);
-    $("#send-col").hidden = $("#send-foot").hidden = !(current === "beban" && !res.error);
+    $("#send-col").hidden = $("#send-foot").hidden = $("#send-beam").hidden = !(current === "beban" && !res.error);
     $("#actions").hidden = !!res.error;
     if (window.matchMedia("(max-width: 900px)").matches) $("#report").scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -348,6 +352,15 @@
       k.lu = f2(parseFloat(b.h1) - parseFloat(b.beamH) / 1000);
       ["project", "engineer"].forEach((x) => (k[x] = b[x]));
       save(); current = "kolom"; try { location.hash = "kolom"; } catch (e) {} renderAll();
+    });
+    $("#send-beam").addEventListener("click", () => {
+      if (!last || !last.beam) return;
+      const b = state.beban, t = state.balok, m = last.beam;
+      t.muNegS = f2(m.muNegS); t.muPosS = f2(m.muPosS); t.muPosF = f2(m.muPosF); t.muNegF = f2(m.muNegF);
+      t.vuS = f2(m.vuS); t.vuF = f2(m.vuF); t.wu = f2(m.wu); t.ln = f2(m.ln); t.tu = "0";
+      t.b = b.beamB; t.h = b.beamH; t.system = b.system; t.support = "BOTH_ENDS";
+      ["project", "engineer"].forEach((x) => (t[x] = b[x]));
+      save(); current = "balok"; try { location.hash = "balok"; } catch (e) {} renderAll();
     });
     $("#send-foot").addEventListener("click", () => {
       if (!last || !last.footing) return;

@@ -174,11 +174,17 @@ private fun run(json: String, f: (dynamic) -> Report): String = try {
         siteOverride = s(o, "site", "AUTO").let { if (it == "AUTO") null else SiteClass.valueOf(it) },
         riskCategory = i(o, "risk", 2), system = sys(o), tl = d(o, "tl", 20.0),
         position = ColumnPosition.valueOf(s(o, "position", "INTERIOR")),
+        beamAlongX = s(o, "beamDir", "X") == "X", beamEdge = s(o, "beamLine", "IN") == "EDGE",
+        beamEndSpan = s(o, "beamSpan", "END") == "END",
     ))
     val out = toObj(r.report)
     fun c(x: LoadCombo): dynamic { val q = obj(); q.name = x.name; q.pu = x.pu; q.mux = x.mux; q.muy = x.muy; q.vux = x.vux; q.vuy = x.vuy; return q }
     out.combos = arr(r.combos.map { c(it) })
     out.footing = c(r.footing)
+    val bm = obj(); val bf = r.beam
+    bm.muNegS = bf.muNegS; bm.muPosS = bf.muPosS; bm.muPosF = bf.muPosF; bm.muNegF = bf.muNegF
+    bm.vuS = bf.vuS; bm.vuF = bf.vuF; bm.wu = bf.wu; bm.ln = bf.ln
+    out.beam = bm
     JSON.stringify(out)
 } catch (e: Throwable) {
     val o = obj(); o.error = e.message ?: e.toString(); JSON.stringify(o)
