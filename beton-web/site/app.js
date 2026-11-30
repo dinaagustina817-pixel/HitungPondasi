@@ -13,6 +13,36 @@
   ];
 
   const MODULES = {
+    beban: {
+      name: "Pembebanan", fn: "hitungBeban",
+      desc: "Beban mati, hidup, angin (SNI 1727:2020) dan gempa statik ekivalen (SNI 1726:2019) untuk gedung beraturan, lalu gaya aksial, geser lateral dan momen arah x & y pada kolom beserta kombinasi bebannya.",
+      fields: project.concat([
+        { g: "Denah & tinggi gedung" },
+        { k: "ncx", l: "Jumlah as kolom arah x", u: "as", v: "5" }, { k: "ncy", l: "Jumlah as kolom arah y", u: "as", v: "4" },
+        { k: "sx", l: "Jarak as arah x", u: "m", v: "6" }, { k: "sy", l: "Jarak as arah y", u: "m", v: "6" },
+        { k: "stories", l: "Jumlah lantai", u: "", v: "4" }, { k: "h1", l: "Tinggi lantai dasar", u: "m", v: "4" },
+        { k: "h", l: "Tinggi lantai tipikal", u: "m", v: "3.6" },
+        { g: "Beban mati" },
+        { k: "slab", l: "Tebal pelat", u: "mm", v: "120" }, { k: "sidl", l: "SIDL lantai", u: "kN/m²", v: "1.5" },
+        { k: "wall", l: "Dinding (merata)", u: "kN/m²", v: "1.0" }, { k: "sidlRoof", l: "SIDL atap", u: "kN/m²", v: "1.0" },
+        { k: "beamB", l: "Balok b", u: "mm", v: "300" }, { k: "beamH", l: "Balok h", u: "mm", v: "500" },
+        { k: "colB", l: "Kolom b", u: "mm", v: "500" }, { k: "colH", l: "Kolom h", u: "mm", v: "500" },
+        { g: "Beban hidup (SNI 1727:2020 Tabel 4.3-1)" },
+        { k: "occupancy", l: "Fungsi ruang", t: "sel", v: "OFFICE", w: 2, o: [["RESIDENTIAL", "Hunian / rumah tinggal – 1.92"], ["OFFICE", "Kantor – 2.40"], ["CLASSROOM", "Ruang kelas – 1.92"], ["CORRIDOR", "Koridor lantai atas – 3.83"], ["HOSPITAL", "Rumah sakit, ruang pasien – 1.92"], ["ASSEMBLY_FIXED", "Ruang pertemuan, kursi tetap – 2.87"], ["ASSEMBLY", "Ruang pertemuan, lobi – 4.79"], ["RETAIL", "Toko eceran lantai 1 – 4.79"], ["PARKING", "Garasi mobil penumpang – 1.92"], ["STORAGE_LIGHT", "Gudang ringan – 6.00"]] },
+        { k: "roofLive", l: "Beban hidup atap", u: "kN/m²", v: "0.96" }, { k: "liveInW", l: "Fraksi L dalam W gempa", u: "", v: "0" },
+        { g: "Angin" },
+        { k: "windV", l: "Kecepatan angin dasar V", u: "m/s", v: "30" },
+        { k: "exposure", l: "Eksposur", t: "sel", v: "B", o: [["B", "B – perkotaan"], ["C", "C – terbuka"], ["D", "D – pantai"]] },
+        { g: "Gempa (lihat rsa.ciptakarya.pu.go.id untuk Ss, S1)" },
+        { k: "ss", l: "Ss", u: "g", v: "0.8" }, { k: "s1", l: "S1", u: "g", v: "0.35" },
+        { k: "nBar", l: "N-SPT rata-rata 30 m", u: "", v: "25" },
+        { k: "site", l: "Kelas situs", t: "sel", v: "AUTO", o: [["AUTO", "Otomatis dari N-SPT"], ["SA", "SA"], ["SB", "SB"], ["SC", "SC"], ["SD", "SD"], ["SE", "SE"]] },
+        { k: "risk", l: "Kategori risiko", t: "sel", v: "2", o: [["1", "I"], ["2", "II (umum)"], ["3", "III (sekolah, dll.)"], ["4", "IV (rumah sakit, dll.)"]] },
+        { k: "system", l: "Sistem rangka", t: "sel", o: SYS, v: "SRPMK" },
+        { g: "Kolom yang ditinjau" },
+        { k: "position", l: "Posisi kolom", t: "sel", v: "INTERIOR", w: 2, o: [["INTERIOR", "Kolom dalam"], ["EDGE_X", "Kolom tepi (ujung portal arah x)"], ["EDGE_Y", "Kolom tepi (ujung portal arah y)"], ["CORNER", "Kolom sudut"]] },
+      ]),
+    },
     balok: {
       name: "Balok", fn: "hitungBalok",
       desc: "Balok persegi SRPMB / SRPMM / SRPMK: lentur, syarat tulangan, geser desain kapasitas, torsi.",
@@ -142,7 +172,8 @@
     set(k, v) { try { localStorage.setItem("hb:" + k, JSON.stringify(v)); } catch (e) { /* abaikan */ } },
   };
 
-  let current = "balok";
+  let current = "beban";
+  let last = null;
   const state = {};
   for (const id in MODULES) {
     const saved = store.get("form:" + id) || {};
@@ -284,7 +315,9 @@
     if (!core) { renderReport({ error: "mesin perhitungan belum termuat" }); return; }
     const m = MODULES[current];
     const res = JSON.parse(core[m.fn](JSON.stringify(state[current])));
+    last = res;
     renderReport(res);
+    $("#send-col").hidden = $("#send-foot").hidden = !(current === "beban" && !res.error);
     $("#actions").hidden = !!res.error;
     if (window.matchMedia("(max-width: 900px)").matches) $("#report").scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -305,6 +338,25 @@
       state[current] = s; save(); renderForm(); calc();
     });
     const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+    const f2 = (x) => (Math.round(x * 100) / 100).toString();
+    $("#send-col").addEventListener("click", () => {
+      if (!last || !last.combos) return;
+      const b = state.beban, k = state.kolom;
+      k.loads = last.combos.filter((c) => c.mux > 0 || c.muy > 0 || c.vux > 0 || c.vuy > 0 || /1\.4D|1\.6L/.test(c.name))
+        .map((c) => ({ name: c.name, pu: f2(c.pu), mux: f2(c.mux), muy: f2(c.muy), vux: f2(c.vux), vuy: f2(c.vuy) }));
+      k.b = b.colB; k.h = b.colH; k.system = b.system; k.shape = "RECT";
+      k.lu = f2(parseFloat(b.h1) - parseFloat(b.beamH) / 1000);
+      ["project", "engineer"].forEach((x) => (k[x] = b[x]));
+      save(); current = "kolom"; try { location.hash = "kolom"; } catch (e) {} renderAll();
+    });
+    $("#send-foot").addEventListener("click", () => {
+      if (!last || !last.footing) return;
+      const b = state.beban, t = state.telapak, c = last.footing;
+      t.pu = f2(c.pu); t.mux = f2(c.mux); t.muy = f2(c.muy);
+      t.bx = f2(parseFloat(b.colB) / 1000); t.by = f2(parseFloat(b.colH) / 1000);
+      t.alphaS = b.position === "INTERIOR" ? "40" : b.position === "CORNER" ? "20" : "30";
+      save(); current = "telapak"; try { location.hash = "telapak"; } catch (e) {} renderAll();
+    });
     const pr = $("#print");
     if (inFrame) pr.hidden = true; else pr.addEventListener("click", () => window.print());
     window.addEventListener("hashchange", () => { const k = location.hash.replace("#", ""); if (MODULES[k] && k !== current) { current = k; renderAll(); } });

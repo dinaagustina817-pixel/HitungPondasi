@@ -45,7 +45,9 @@ private fun fromPondasi(r: id.pondasi.core.Report, info: ProjectInfo): Report = 
     info,
 )
 
-private fun toJs(r: Report): String {
+private fun toJs(r: Report): String = JSON.stringify(toObj(r))
+
+private fun toObj(r: Report): dynamic {
     val o = obj()
     o.title = r.title
     o.project = r.project.project; o.element = r.project.element; o.engineer = r.project.engineer
@@ -69,7 +71,7 @@ private fun toJs(r: Report): String {
         })
         so
     })
-    return JSON.stringify(o)
+    return o
 }
 
 private fun run(json: String, f: (dynamic) -> Report): String = try {
@@ -157,4 +159,27 @@ private fun run(json: String, f: (dynamic) -> Report): String = try {
     if (b(o, "auto")) inp = id.pondasi.core.FootplateCalculator.autoSize(inp)
         ?: throw IllegalArgumentException("tidak ditemukan ukuran yang memenuhi (maks. 8 m × 1.5 m)")
     fromPondasi(id.pondasi.core.FootplateCalculator.calculate(inp).report, info(o))
+}
+
+@JsExport fun hitungBeban(json: String): String = try {
+    val o: dynamic = JSON.parse(json)
+    val r = LoadCalculator.calculate(LoadInput(
+        project = info(o), ncx = i(o, "ncx", 5), ncy = i(o, "ncy", 4), sx = d(o, "sx", 6.0), sy = d(o, "sy", 6.0),
+        stories = i(o, "stories", 4), h1 = d(o, "h1", 4.0), h = d(o, "h", 3.6),
+        slab = d(o, "slab", 120.0), sidl = d(o, "sidl", 1.5), wall = d(o, "wall", 1.0), sidlRoof = d(o, "sidlRoof", 1.0),
+        beamB = d(o, "beamB", 300.0), beamH = d(o, "beamH", 500.0), colB = d(o, "colB", 500.0), colH = d(o, "colH", 500.0),
+        occupancy = Occupancy.valueOf(s(o, "occupancy", "OFFICE")), roofLive = d(o, "roofLive", 0.96), liveInW = d(o, "liveInW", 0.0),
+        windV = d(o, "windV", 30.0), exposure = Exposure.valueOf(s(o, "exposure", "B")),
+        ss = d(o, "ss", 0.8), s1 = d(o, "s1", 0.35), nBar = d(o, "nBar", 25.0),
+        siteOverride = s(o, "site", "AUTO").let { if (it == "AUTO") null else SiteClass.valueOf(it) },
+        riskCategory = i(o, "risk", 2), system = sys(o), tl = d(o, "tl", 20.0),
+        position = ColumnPosition.valueOf(s(o, "position", "INTERIOR")),
+    ))
+    val out = toObj(r.report)
+    fun c(x: LoadCombo): dynamic { val q = obj(); q.name = x.name; q.pu = x.pu; q.mux = x.mux; q.muy = x.muy; q.vux = x.vux; q.vuy = x.vuy; return q }
+    out.combos = arr(r.combos.map { c(it) })
+    out.footing = c(r.footing)
+    JSON.stringify(out)
+} catch (e: Throwable) {
+    val o = obj(); o.error = e.message ?: e.toString(); JSON.stringify(o)
 }

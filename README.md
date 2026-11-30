@@ -53,6 +53,10 @@ APK tersedia di GitHub Actions sebagai artifact `HitungBeton-apk`.
 
 ## Versi web (tanpa unduh, bisa offline)
 
+Tab pertama **Pembebanan** menghitung beban mati, hidup, angin (SNI 1727:2020) dan gempa statik ekivalen (SNI 1726:2019)
+untuk gedung beraturan, lalu gaya aksial, geser dan momen arah x & y pada kolom (metode portal) beserta kombinasi beban;
+hasilnya bisa langsung dipakai di tab Kolom dan Pondasi Telapak.
+
 `beton-web/` mengompilasi mesin perhitungan `beton-core` yang sama ke JavaScript dan menyajikannya sebagai
 aplikasi web progresif (PWA). Setelah dibuka sekali, aplikasi tersimpan di peramban dan tetap berjalan tanpa internet;
 di HP bisa dipasang ke layar utama ("Tambahkan ke layar utama"). Laporan dicetak / disimpan PDF dari tombol
