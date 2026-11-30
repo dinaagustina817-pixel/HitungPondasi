@@ -124,6 +124,15 @@ figure { margin: 10px 0; background: var(--panel); border: 1px solid var(--line)
 .chart .pl { font: 500 11px var(--f-mono) } .chart .t-ok { fill: var(--ok) } .chart .t-ng { fill: var(--ng) }
 .err { background: var(--ng-bg); color: var(--ng); padding: 14px; border-radius: 4px; font-weight: 500 }
 .foot { margin: 22px 0 0; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 8px }
+body.is-static main { grid-template-columns: minmax(0, 1fr) }
+body.is-static .side { display: none }
+#report .tl { max-width: 70ch; margin: 0; color: var(--muted) }
+.steps { margin: 6px 0; padding-left: 22px; display: grid; gap: 6px; max-width: 80ch }
+.tip { margin: 8px 0 0; padding: 8px 12px; background: var(--accent-soft); border-radius: 4px; max-width: 80ch }
+.rs > p { max-width: 80ch }
+.rt.tut td { white-space: normal; vertical-align: top } .rt.tut td:first-child { white-space: nowrap; font-weight: 500 }
+.pill { font: 700 11.5px var(--f-display); letter-spacing: .04em; padding: 1px 6px; border-radius: 3px } .pill.ok { color: var(--ok); background: var(--ok-bg) } .pill.ng { color: var(--ng); background: var(--ng-bg) }
+code { font: 12.5px var(--f-mono); background: var(--accent-soft); padding: 0 4px; border-radius: 3px }
 @media print {
   @page { size: A4; margin: 14mm }
   :root { --bg: #fff; --panel: #fff; --ink: #000; --muted: #444; --line: #bbb; --grid: #fff; --accent: #1f4e5f; --accent-soft: #e8eff1; color-scheme: light }
@@ -155,7 +164,7 @@ figure { margin: 10px 0; background: var(--panel); border: 1px solid var(--line)
     </div>
   </aside>
   <div class="sheet">
-    <div id="actions"><button type="button" class="send" id="send-beam" hidden>Pakai di tab Balok →</button><button type="button" class="send" id="send-col" hidden>Pakai di tab Kolom →</button><button type="button" class="send" id="send-foot" hidden>Pakai di tab Pondasi Telapak →</button><button type="button" class="secondary" id="print">Cetak / simpan PDF</button></div>
+    <div id="actions"><button type="button" class="send" id="send-beam" hidden>Pakai di tab Balok →</button><button type="button" class="send" id="send-col" hidden>Pakai di tab Kolom →</button><button type="button" class="send" id="send-foot" hidden>Pakai di tab Pondasi Telapak →</button><button type="button" class="secondary" id="copy">Salin laporan</button><button type="button" class="secondary" id="print">Cetak / simpan PDF</button></div>
     <article id="report" aria-live="polite"></article>
   </div>
 </main>

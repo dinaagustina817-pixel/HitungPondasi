@@ -12,7 +12,57 @@
     { k: "engineer", l: "Perencana", t: "text", v: "" },
   ];
 
+  const TUTORIAL = `
+<header class="rh"><div><p class="eyebrow">Panduan pemakaian</p><h2>Cara memakai Hitung Beton</h2>
+<p class="tl">Aplikasi ini menghitung beban gedung, lalu memeriksa balok, kolom, pelat, pondasi telapak dan panjang penyaluran tulangan, dan menghasilkan laporan perhitungan langkah demi langkah.</p></div></header>
+
+<section class="rs"><h3>1. Alur kerja yang disarankan</h3>
+<ol class="steps">
+<li><b>Pembebanan</b>: isi denah (jumlah as dan jarak kolom), jumlah dan tinggi lantai, beban mati dan hidup, angin, serta data gempa. Tekan <b>Hitung</b>.</li>
+<li>Di laporan Pembebanan tekan <b>Pakai di tab Balok →</b>. Gaya dalam balok (Mu, Vu, wu, ln) dan ukuran balok terisi otomatis dan tulangan balok langsung dihitung.</li>
+<li>Kembali ke tab Pembebanan, tekan <b>Pakai di tab Kolom →</b>. Semua kombinasi beban (Pu, Mux, Muy, Vux, Vuy) pindah ke tab Kolom.</li>
+<li>Kembali lagi, tekan <b>Pakai di tab Pondasi Telapak →</b>. Pu terbesar dan momennya terisi. Isi data tanah SPT, lalu centang <i>Cari ukuran minimum otomatis</i> bila ukuran pondasi belum ditentukan.</li>
+<li><b>Pelat</b> dan <b>Penyaluran</b> diisi tersendiri (bentang pelat, tebal, beban; diameter tulangan dan selimut).</li>
+<li>Simpan setiap laporan sebagai PDF (lihat bagian 4).</li>
+</ol>
+<p class="tip">Semua isian tersimpan otomatis di perangkat ini. Tombol <b>Contoh awal</b> mengembalikan isian tab yang sedang dibuka ke contoh bawaan.</p></section>
+
+<section class="rs"><h3>2. Dari mana data masukan didapat</h3>
+<div class="tw"><table class="rt tut"><thead><tr><th>Data</th><th>Sumber</th></tr></thead><tbody>
+<tr><td>Ss, S1 (gempa)</td><td>Aplikasi <i>Desain Spektra Indonesia</i> (rsa.ciptakarya.pu.go.id) atau Peta Gempa 2017, dengan memasukkan koordinat lokasi proyek.</td></tr>
+<tr><td>N-SPT, data tanah</td><td>Laporan penyelidikan tanah (boring log / SPT). N rata-rata 30 m dipakai untuk kelas situs; lapisan tanah dipakai untuk daya dukung pondasi.</td></tr>
+<tr><td>Kecepatan angin V</td><td>Data BMKG setempat; 25–35 m/s umum dipakai di Indonesia bila belum ada data.</td></tr>
+<tr><td>Beban hidup</td><td>Pilih fungsi ruang (SNI 1727:2020 Tabel 4.3-1). Nilainya sudah tercantum di pilihan.</td></tr>
+<tr><td>SIDL, dinding</td><td>Finishing ± 0.5–1.0, plafon + ME ± 0.3–0.5 kN/m²; dinding bata ringan ± 1.0 kN/m² merata ekivalen.</td></tr>
+<tr><td>Mu, Vu balok; Pu, Mu kolom</td><td>Dari tab Pembebanan (perkiraan metode koefisien dan portal), <b>atau</b> dari hasil analisis ETABS / SAP2000 / MIDAS: ambil gaya dalam terbesar dari kombinasi beban untuk elemen yang ditinjau.</td></tr>
+<tr><td>Ukuran elemen awal</td><td>Perkiraan: tinggi balok ≈ L/12, lebar ≈ ½h; kolom ≥ 300 mm (SRPMK); pelat ≈ L/30–L/36.</td></tr>
+<tr><td>fc', fy</td><td>Spesifikasi teknis proyek (mis. fc' 25–30 MPa, BJTS 420).</td></tr>
+</tbody></table></div></section>
+
+<section class="rs"><h3>3. Membaca laporan</h3>
+<ul class="steps">
+<li>Kotak kanan atas menunjukkan kesimpulan: <span class="pill ok">SEMUA KONTROL AMAN</span> atau <span class="pill ng">n KONTROL TIDAK MEMENUHI</span>. Kontrol yang gagal juga didaftar di bawah judul.</li>
+<li>Tiap baris berisi <b>uraian</b>, <b>rumus</b> dan <b>nilai</b>. Baris kontrol berwarna hijau (aman) atau merah (tidak aman) dan menampilkan perbandingan, misalnya <code>Mu ≤ φMn</code>.</li>
+<li>Bila ada yang merah: perbesar penampang, tambah jumlah atau diameter tulangan, atau perkecil jarak sengkang, lalu tekan Hitung lagi. Kosongkan isian jumlah tulangan / jarak sengkang agar dihitung otomatis.</li>
+<li>Tab Kolom menampilkan diagram interaksi P–M; titik beban harus berada di dalam garis biru (φPn, φMn).</li>
+</ul></section>
+
+<section class="rs"><h3>4. Mendapatkan output (laporan PDF)</h3>
+<p><b>Cara utama:</b> buka aplikasi dari berkas ZIP offline atau alamat GitHub Pages, hitung elemen yang diinginkan, lalu tekan <b>Cetak / simpan PDF</b>.</p>
+<ol class="steps">
+<li>Di jendela cetak pilih tujuan (<i>Destination</i>) <b>Simpan sebagai PDF</b> / <i>Save as PDF</i>.</li>
+<li>Ukuran kertas A4. Aktifkan <i>Background graphics</i> agar warna kontrol ikut tercetak.</li>
+<li>Tekan <b>Simpan</b>. Form isian tidak ikut tercetak, hanya laporannya.</li>
+<li>Di HP Android: menu ⋮ Chrome → <b>Bagikan</b> → <b>Cetak</b> → Simpan sebagai PDF.</li>
+</ol>
+<p><b>Bila tombol cetak tidak muncul</b> (misalnya saat dibuka di dalam halaman claude.ai yang memblokir jendela cetak): tekan <b>Salin laporan</b>, lalu tempel (Ctrl+V) ke Word atau Google Docs dan simpan sebagai PDF dari sana. Tabel dan warnanya ikut tersalin.</p>
+<p><b>Versi offline:</b> ekstrak <code>HitungBeton-web.zip</code>, buka <code>index.html</code> dengan Chrome/Edge. Aplikasi berjalan tanpa internet dan tombol cetak selalu tersedia.</p></section>
+
+<section class="rs"><h3>5. Batasan</h3>
+<p>Tab Pembebanan memberi perkiraan pra-desain untuk gedung beraturan (statik ekivalen, metode koefisien, metode portal). Untuk desain akhir gunakan analisis struktur 3D, periksa ketidakberaturan, simpangan antar lantai dan efek P-Δ. Semua hasil wajib diperiksa oleh perencana yang berwenang.</p></section>`;
+
   const MODULES = {
+    tutorial: { name: "Tutorial", static: true, fields: [] },
     beban: {
       name: "Pembebanan", fn: "hitungBeban",
       desc: "Beban mati, hidup, angin (SNI 1727:2020) dan gempa statik ekivalen (SNI 1726:2019) untuk gedung beraturan, lalu gaya aksial, geser lateral dan momen arah x & y pada kolom beserta kombinasi bebannya.",
@@ -316,8 +366,10 @@
   }
 
   function calc() {
-    if (!core) { renderReport({ error: "mesin perhitungan belum termuat" }); return; }
     const m = MODULES[current];
+    document.body.classList.toggle("is-static", !!m.static);
+    if (m.static) { $("#report").innerHTML = TUTORIAL; $("#actions").hidden = true; last = null; return; }
+    if (!core) { renderReport({ error: "mesin perhitungan belum termuat" }); return; }
     const res = JSON.parse(core[m.fn](JSON.stringify(state[current])));
     last = res;
     renderReport(res);
@@ -369,6 +421,21 @@
       t.bx = f2(parseFloat(b.colB) / 1000); t.by = f2(parseFloat(b.colH) / 1000);
       t.alphaS = b.position === "INTERIOR" ? "40" : b.position === "CORNER" ? "20" : "30";
       save(); current = "telapak"; try { location.hash = "telapak"; } catch (e) {} renderAll();
+    });
+    $("#copy").addEventListener("click", async () => {
+      const el = $("#report"), btn = $("#copy");
+      const css = "body{font-family:Arial,sans-serif;font-size:10pt}table{border-collapse:collapse}td,th{border:1px solid #999;padding:2px 6px}h3{background:#dbe7ea;color:#1f4e5f;padding:2px 6px}.ok{background:#e4f2ea}.ng{background:#f8e3e1}";
+      const html = `<html><head><meta charset="utf-8"><style>${css}</style></head><body>${el.innerHTML}</body></html>`;
+      try {
+        if (window.ClipboardItem && navigator.clipboard.write) {
+          await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([el.innerText], { type: "text/plain" }) })]);
+        } else await navigator.clipboard.writeText(el.innerText);
+        btn.textContent = "Tersalin ✓ tempel ke Word / Google Docs";
+      } catch (e) {
+        const r = document.createRange(); r.selectNodeContents(el); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        btn.textContent = "Teks laporan dipilih, tekan Ctrl+C";
+      }
+      setTimeout(() => (btn.textContent = "Salin laporan"), 4000);
     });
     const pr = $("#print");
     if (inFrame) pr.hidden = true; else pr.addEventListener("click", () => window.print());
