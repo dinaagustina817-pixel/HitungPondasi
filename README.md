@@ -39,6 +39,9 @@ menurut SNI 2847:2019, dengan laporan PDF langkah demi langkah seperti Hitung Po
 - **Kolom persegi & lingkaran** (sengkang/spiral): diagram interaksi P–M (digambar di laporan), lentur dua arah
   Bresler / kontur beban, pembesaran momen rangka tak bergoyang, kolom kuat–balok lemah, geser desain kapasitas,
   tulangan pengekang Ash / ρs, lo, hx, so.
+- **Pelat satu & dua arah**: tebal minimum, pembebanan, momen metode jalur (Grashof) atau input manual,
+  tulangan lentur & susut, kontrol geser.
+- **Panjang penyaluran & sambungan lewatan**: ld tarik (Ps. 25.4.2.3), kait standar, tekan, lewatan kelas A/B & tekan.
 
 ```
 ./gradlew :beton-core:test          # uji perhitungan
