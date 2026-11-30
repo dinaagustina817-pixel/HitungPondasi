@@ -16,7 +16,7 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: Uji perhitungan
-        run: ./gradlew :core:test :beton-core:test
+        run: ./gradlew :core:test :beton-core:test :beton-web:site
       - name: Build APK
         run: ./gradlew :app:assembleDebug :beton-app:assembleDebug
       - uses: actions/upload-artifact@v4

@@ -1,7 +1,5 @@
 package id.beton.core
 
-import java.util.Locale
-
 /** Satu baris pada laporan perhitungan. */
 sealed interface ReportLine {
     /** Baris nilai: uraian, rumus/simbol, nilai, satuan. */
@@ -121,4 +119,18 @@ internal class ReportBuilder(private val title: String, private val project: Pro
     fun build() = Report(title, sections.toList(), project)
 }
 
-fun fmt(v: Double, digits: Int = 2): String = String.format(Locale.US, "%,.${digits}f", v)
+/** Format angka dengan pemisah ribuan "," dan desimal "." (Kotlin murni, juga untuk JS). */
+fun fmt(v: Double, digits: Int = 2): String {
+    if (v.isNaN()) return "NaN"
+    if (v.isInfinite()) return if (v > 0) "∞" else "-∞"
+    var p = 1L
+    repeat(digits) { p *= 10 }
+    val neg = v < 0
+    val scaled = kotlin.math.round(kotlin.math.abs(v) * p).toLong()
+    val ip = scaled / p
+    val fp = scaled % p
+    val intStr = ip.toString().reversed().chunked(3).joinToString(",").reversed()
+    val frac = if (digits > 0) "." + fp.toString().padStart(digits, '0') else ""
+    val out = intStr + frac
+    return if (neg && scaled != 0L) "-$out" else out
+}

@@ -1,0 +1,273 @@
+/* Hitung Beton — antarmuka web. Mesin perhitungan: betoncore.js (dikompilasi dari beton-core Kotlin). */
+(function () {
+  "use strict";
+  const mod = window.betoncore || window["HitungPondasi:beton-web"];
+  const core = (mod && mod.id && mod.id.beton.web) || null;
+
+  const SYS = [["SRPMB", "SRPMB"], ["SRPMM", "SRPMM"], ["SRPMK", "SRPMK"]];
+  const project = [
+    { g: "Identitas laporan" },
+    { k: "project", l: "Nama proyek", t: "text", v: "", w: 2 },
+    { k: "element", l: "Elemen", t: "text", v: "" },
+    { k: "engineer", l: "Perencana", t: "text", v: "" },
+  ];
+
+  const MODULES = {
+    balok: {
+      name: "Balok", fn: "hitungBalok",
+      desc: "Balok persegi SRPMB / SRPMM / SRPMK: lentur, syarat tulangan, geser desain kapasitas, torsi.",
+      fields: project.concat([
+        { g: "Sistem & bahan" },
+        { k: "system", l: "Sistem struktur", t: "sel", o: SYS, v: "SRPMK" },
+        { k: "fc", l: "fc'", u: "MPa", v: "25" }, { k: "fy", l: "fy", u: "MPa", v: "420" }, { k: "fyt", l: "fyt", u: "MPa", v: "280" },
+        { g: "Penampang" },
+        { k: "b", l: "Lebar b", u: "mm", v: "300" }, { k: "h", l: "Tinggi h", u: "mm", v: "500" },
+        { k: "cover", l: "Selimut", u: "mm", v: "40" }, { k: "ds", l: "Ø sengkang", u: "mm", v: "10" },
+        { k: "db", l: "D tulangan", u: "mm", v: "16" }, { k: "legs", l: "Kaki sengkang", u: "", v: "2" },
+        { k: "ln", l: "Bentang bersih ln", u: "m", v: "5" },
+        { k: "support", l: "Kondisi tumpuan", t: "sel", v: "BOTH_ENDS", o: [["SIMPLE", "Tertumpu sederhana"], ["ONE_END", "Satu ujung menerus"], ["BOTH_ENDS", "Kedua ujung menerus"], ["CANTILEVER", "Kantilever"]] },
+        { g: "Gaya dalam terfaktor" },
+        { k: "muNegS", l: "Mu⁻ tumpuan", u: "kNm", v: "120" }, { k: "muPosS", l: "Mu⁺ tumpuan", u: "kNm", v: "60" },
+        { k: "muPosF", l: "Mu⁺ lapangan", u: "kNm", v: "80" }, { k: "muNegF", l: "Mu⁻ lapangan", u: "kNm", v: "0" },
+        { k: "vuS", l: "Vu tumpuan", u: "kN", v: "120" }, { k: "vuF", l: "Vu lapangan", u: "kN", v: "70" },
+        { k: "wu", l: "wu (1.2D + 1.0L)", u: "kN/m", v: "20" }, { k: "tu", l: "Torsi Tu", u: "kNm", v: "0" },
+        { g: "Tulangan (kosongkan = otomatis)" },
+        { k: "nTopS", l: "Atas tumpuan", u: "btg", v: "" }, { k: "nBotS", l: "Bawah tumpuan", u: "btg", v: "" },
+        { k: "nTopF", l: "Atas lapangan", u: "btg", v: "" }, { k: "nBotF", l: "Bawah lapangan", u: "btg", v: "" },
+        { k: "sS", l: "s sengkang tumpuan", u: "mm", v: "" }, { k: "sF", l: "s sengkang lapangan", u: "mm", v: "" },
+      ]),
+    },
+    kolom: {
+      name: "Kolom", fn: "hitungKolom", loads: true,
+      desc: "Kolom persegi & lingkaran: diagram interaksi P–M, lentur dua arah, kelangsingan, geser, pengekangan.",
+      fields: project.concat([
+        { g: "Sistem & bahan" },
+        { k: "system", l: "Sistem struktur", t: "sel", o: SYS, v: "SRPMK" },
+        { k: "fc", l: "fc'", u: "MPa", v: "30" }, { k: "fy", l: "fy", u: "MPa", v: "420" }, { k: "fyt", l: "fyt", u: "MPa", v: "420" },
+        { g: "Penampang" },
+        { k: "shape", l: "Bentuk", t: "sel", v: "RECT", o: [["RECT", "Persegi / persegi panjang"], ["TIED", "Lingkaran (sengkang)"], ["SPIRAL", "Lingkaran (spiral)"]] },
+        { k: "b", l: "Lebar b (x) / diameter D", u: "mm", v: "500" }, { k: "h", l: "Tinggi h (y)", u: "mm", v: "500", rect: true },
+        { k: "nb", l: "Batang sisi b", u: "btg", v: "4", rect: true }, { k: "nh", l: "Batang sisi h", u: "btg", v: "4", rect: true },
+        { k: "nc", l: "Jumlah tulangan", u: "btg", v: "8", circ: true },
+        { k: "legsX", l: "Kaki sengkang x", u: "", v: "4", rect: true }, { k: "legsY", l: "Kaki sengkang y", u: "", v: "4", rect: true },
+        { k: "cover", l: "Selimut", u: "mm", v: "40" }, { k: "dt", l: "Ø sengkang", u: "mm", v: "10" }, { k: "db", l: "D tulangan", u: "mm", v: "19" },
+        { k: "lu", l: "Tinggi bersih lu", u: "m", v: "3.5" }, { k: "k", l: "Faktor panjang efektif k", u: "", v: "1.0" },
+        { k: "sumMnb", l: "ΣMnb balok (kolom kuat–balok lemah)", u: "kNm", v: "" }, { k: "s", l: "s sengkang lo (kosong = otomatis)", u: "mm", v: "" },
+      ]),
+    },
+    pelat: {
+      name: "Pelat", fn: "hitungPelat",
+      desc: "Pelat satu & dua arah: tebal minimum, pembebanan, momen, tulangan lentur & susut, geser.",
+      fields: project.concat([
+        { g: "Bahan & geometri" },
+        { k: "fc", l: "fc'", u: "MPa", v: "25" }, { k: "fy", l: "fy", u: "MPa", v: "420" },
+        { k: "lx", l: "lx (bentang pendek)", u: "m", v: "3" }, { k: "ly", l: "ly (bentang panjang)", u: "m", v: "4" },
+        { k: "h", l: "Tebal h", u: "mm", v: "120" }, { k: "cover", l: "Selimut", u: "mm", v: "20" }, { k: "db", l: "D tulangan", u: "mm", v: "10" },
+        { k: "endsX", l: "Tumpuan jalur x", t: "sel", v: "FIX_FIX", o: [["PIN_PIN", "Sendi – sendi"], ["FIX_PIN", "Jepit – sendi"], ["FIX_FIX", "Jepit – jepit"]] },
+        { k: "endsY", l: "Tumpuan jalur y", t: "sel", v: "FIX_FIX", o: [["PIN_PIN", "Sendi – sendi"], ["FIX_PIN", "Jepit – sendi"], ["FIX_FIX", "Jepit – jepit"]] },
+        { g: "Beban" },
+        { k: "sdl", l: "Beban mati tambahan", u: "kN/m²", v: "1.5" }, { k: "ll", l: "Beban hidup", u: "kN/m²", v: "2.5" },
+        { g: "Momen manual (opsional, kosong = metode jalur)" },
+        { k: "mlx", l: "Mlx", u: "kNm/m", v: "" }, { k: "mly", l: "Mly", u: "kNm/m", v: "" },
+        { k: "mtx", l: "Mtx", u: "kNm/m", v: "" }, { k: "mty", l: "Mty", u: "kNm/m", v: "" },
+        { k: "sx", l: "s arah x", u: "mm", v: "" }, { k: "sy", l: "s arah y", u: "mm", v: "" },
+      ]),
+    },
+    penyaluran: {
+      name: "Penyaluran", fn: "hitungPenyaluran",
+      desc: "Panjang penyaluran tarik, kait standar, tekan, dan sambungan lewatan.",
+      fields: project.concat([
+        { g: "Bahan & tulangan" },
+        { k: "fc", l: "fc'", u: "MPa", v: "25" }, { k: "fy", l: "fy", u: "MPa", v: "420" },
+        { k: "db", l: "Diameter db", u: "mm", v: "16" }, { k: "cover", l: "Selimut bersih", u: "mm", v: "40" },
+        { k: "spacing", l: "Spasi pusat ke pusat", u: "mm", v: "100" }, { k: "ktr", l: "Ktr", u: "mm", v: "0" },
+        { k: "coating", l: "Pelapis", t: "sel", v: "NONE", o: [["NONE", "Tanpa pelapis"], ["EPOXY_SMALL_COVER", "Epoksi, selimut < 3db / spasi < 6db"], ["EPOXY", "Epoksi lainnya"]] },
+        { k: "top", l: "Tulangan atas (beton segar > 300 mm di bawahnya)", t: "chk", v: false, w: 2 },
+        { k: "sideCover", l: "Kait: selimut samping ≥ 65 mm, ekor ≥ 50 mm", t: "chk", v: false, w: 2 },
+        { k: "confined", l: "Kait dikekang sengkang", t: "chk", v: false, w: 2 },
+        { g: "Sambungan lewatan" },
+        { k: "asRatio", l: "As pasang / As perlu", u: "", v: "1.0" }, { k: "frac", l: "Fraksi tulangan disambung", u: "", v: "1.0" },
+      ]),
+    },
+  };
+
+  const DEFAULT_LOADS = [
+    { name: "Komb. 1", pu: "1800", mux: "120", muy: "60", vux: "80", vuy: "60" },
+    { name: "Komb. 2", pu: "900", mux: "180", muy: "40", vux: "110", vuy: "50" },
+  ];
+
+  const $ = (s, el) => (el || document).querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem("hb:" + k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem("hb:" + k, JSON.stringify(v)); } catch (e) { /* abaikan */ } },
+  };
+
+  let current = "balok";
+  const state = {};
+  for (const id in MODULES) {
+    const saved = store.get("form:" + id) || {};
+    const s = {};
+    MODULES[id].fields.forEach((f) => { if (f.k) s[f.k] = saved[f.k] !== undefined ? saved[f.k] : f.v; });
+    if (MODULES[id].loads) s.loads = saved.loads || DEFAULT_LOADS.map((x) => Object.assign({}, x));
+    state[id] = s;
+  }
+  // identitas proyek dipakai bersama
+  function shareProject(from) { ["project", "engineer"].forEach((k) => { for (const id in state) state[id][k] = state[from][k]; }); }
+
+  function renderTabs() {
+    const nav = $("#tabs");
+    nav.innerHTML = Object.keys(MODULES).map((id) =>
+      `<button type="button" role="tab" id="tab-${id}" aria-selected="${id === current}" data-id="${id}">${MODULES[id].name}</button>`).join("");
+    nav.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { current = b.dataset.id; try { location.hash = current; } catch (e) {} renderAll(); }));
+  }
+
+  function fieldHtml(id, f) {
+    const s = state[id];
+    const fid = `f-${id}-${f.k}`;
+    const shape = s.shape || "RECT";
+    if ((f.rect && shape !== "RECT") || (f.circ && shape === "RECT")) return "";
+    const wide = f.w === 2 ? " wide" : "";
+    if (f.t === "sel") {
+      return `<label class="fld${wide}" for="${fid}"><span>${f.l}</span><select id="${fid}" data-k="${f.k}">${f.o.map(([v, t]) => `<option value="${v}"${s[f.k] === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+    }
+    if (f.t === "chk") {
+      return `<label class="chk${wide}" for="${fid}"><input type="checkbox" id="${fid}" data-k="${f.k}"${s[f.k] ? " checked" : ""}><span>${f.l}</span></label>`;
+    }
+    const mode = f.t === "text" ? "text" : "decimal";
+    return `<label class="fld${wide}" for="${fid}"><span>${f.l}${f.u ? ` <em>${f.u}</em>` : ""}</span><input id="${fid}" data-k="${f.k}" inputmode="${mode}" autocomplete="off" value="${esc(s[f.k] ?? "")}"></label>`;
+  }
+
+  function renderForm() {
+    const m = MODULES[current];
+    let html = `<p class="lead">${m.desc}</p>`;
+    let open = false;
+    m.fields.forEach((f) => {
+      if (f.g) { if (open) html += "</div></fieldset>"; html += `<fieldset><legend>${f.g}</legend><div class="grid">`; open = true; }
+      else html += fieldHtml(current, f);
+    });
+    if (open) html += "</div></fieldset>";
+    if (m.loads) {
+      html += `<fieldset><legend>Kombinasi beban terfaktor</legend><div class="loads"><table><thead><tr><th>Nama</th><th>Pu <em>kN</em></th><th>Mux <em>kNm</em></th><th>Muy <em>kNm</em></th><th>Vux <em>kN</em></th><th>Vuy <em>kN</em></th><th></th></tr></thead><tbody>`;
+      state[current].loads.forEach((l, i) => {
+        html += `<tr>${["name", "pu", "mux", "muy", "vux", "vuy"].map((k) =>
+          `<td><input id="ld-${i}-${k}" data-l="${i}" data-lk="${k}" inputmode="${k === "name" ? "text" : "decimal"}" value="${esc(l[k] ?? "")}" aria-label="${k} ${i + 1}"></td>`).join("")}<td><button type="button" class="x" data-del="${i}" aria-label="Hapus baris ${i + 1}">×</button></td></tr>`;
+      });
+      html += `</tbody></table></div><button type="button" class="ghost" id="add-load">+ Tambah kombinasi</button></fieldset>`;
+    }
+    const form = $("#form");
+    form.innerHTML = html;
+    form.querySelectorAll("[data-k]").forEach((el) => {
+      const ev = el.tagName === "SELECT" || el.type === "checkbox" ? "change" : "input";
+      el.addEventListener(ev, () => {
+        state[current][el.dataset.k] = el.type === "checkbox" ? el.checked : el.value;
+        if (el.dataset.k === "project" || el.dataset.k === "engineer") shareProject(current);
+        save();
+        if (el.dataset.k === "shape") renderForm();
+      });
+    });
+    form.querySelectorAll("[data-l]").forEach((el) => el.addEventListener("input", () => {
+      state[current].loads[+el.dataset.l][el.dataset.lk] = el.value; save();
+    }));
+    form.querySelectorAll("[data-del]").forEach((el) => el.addEventListener("click", () => {
+      state[current].loads.splice(+el.dataset.del, 1); save(); renderForm();
+    }));
+    const add = $("#add-load");
+    if (add) add.addEventListener("click", () => {
+      const n = state[current].loads.length + 1;
+      state[current].loads.push({ name: "Komb. " + n, pu: "", mux: "0", muy: "0", vux: "0", vuy: "0" }); save(); renderForm();
+    });
+  }
+
+  function save() { for (const id in state) store.set("form:" + id, state[id]); }
+
+  // ---------- Laporan ----------
+  function chartSvg(g) {
+    const W = 640, H = 460, L = 64, R = 16, T = 34, B = 44;
+    const xs = [0], ys = [0];
+    g.series.forEach((s) => s.xy.forEach(([x, y]) => { xs.push(x); ys.push(y); }));
+    g.points.forEach((p) => { xs.push(p.x); ys.push(p.y); });
+    const nice = (r) => { const raw = r / 5, mag = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / mag; return mag * (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10); };
+    const xst = nice(Math.max(1e-6, Math.max(...xs) - Math.min(0, ...xs))), yst = nice(Math.max(1e-6, Math.max(...ys) - Math.min(...ys)));
+    const x0 = Math.floor(Math.min(0, ...xs) / xst) * xst, x1 = Math.ceil(Math.max(...xs) * 1.05 / xst) * xst;
+    const y0 = Math.floor(Math.min(...ys) / yst) * yst, y1 = Math.ceil(Math.max(...ys) * 1.05 / yst) * yst;
+    const px = (x) => L + (x - x0) / (x1 - x0) * (W - L - R), py = (y) => H - B - (y - y0) / (y1 - y0) * (H - T - B);
+    let s = `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="${esc(g.title)}">`;
+    s += `<text x="${L}" y="18" class="ct">${esc(g.title)}</text>`;
+    for (let v = x0; v <= x1 + 1e-9; v += xst) s += `<line x1="${px(v)}" x2="${px(v)}" y1="${T}" y2="${H - B}" class="gr"/><text x="${px(v)}" y="${H - B + 16}" class="tk" text-anchor="middle">${Math.round(v)}</text>`;
+    for (let v = y0; v <= y1 + 1e-9; v += yst) s += `<line x1="${L}" x2="${W - R}" y1="${py(v)}" y2="${py(v)}" class="gr"/><text x="${L - 6}" y="${py(v) + 4}" class="tk" text-anchor="end">${Math.round(v)}</text>`;
+    s += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" class="fr"/>`;
+    s += `<line x1="${L}" x2="${W - R}" y1="${py(0)}" y2="${py(0)}" class="ax"/>`;
+    s += `<text x="${(L + W - R) / 2}" y="${H - 8}" class="tk" text-anchor="middle">${esc(g.xLabel)}</text>`;
+    s += `<text x="14" y="${(T + H - B) / 2}" class="tk" text-anchor="middle" transform="rotate(-90 14 ${(T + H - B) / 2})">${esc(g.yLabel)}</text>`;
+    g.series.forEach((se, k) => {
+      s += `<polyline class="${se.dashed ? "s-nom" : "s-des"}" points="${se.xy.map(([x, y]) => px(x).toFixed(1) + "," + py(y).toFixed(1)).join(" ")}"/>`;
+      const ly = T + 16 + k * 16;
+      s += `<line x1="${W - R - 170}" x2="${W - R - 146}" y1="${ly - 4}" y2="${ly - 4}" class="${se.dashed ? "s-nom" : "s-des"}"/><text x="${W - R - 140}" y="${ly}" class="tk">${esc(se.name)}</text>`;
+    });
+    g.points.forEach((p) => {
+      s += `<circle cx="${px(p.x)}" cy="${py(p.y)}" r="4.5" class="${p.ok ? "p-ok" : "p-ng"}"/><text x="${px(p.x) + 7}" y="${py(p.y) - 6}" class="pl ${p.ok ? "t-ok" : "t-ng"}">${esc(p.name)}</text>`;
+    });
+    return s + "</svg>";
+  }
+
+  function lineHtml(l) {
+    switch (l.t) {
+      case "v": return `<div class="lv"><span class="lab">${esc(l.label)}</span><span class="fml">${l.formula ? esc(l.formula) + " =" : ""}</span><span class="val">${esc(l.value)}${l.unit ? ` <em>${esc(l.unit)}</em>` : ""}</span></div>`;
+      case "n": return `<p class="ln">${esc(l.text)}</p>`;
+      case "c": return `<div class="lc ${l.ok ? "ok" : "ng"}"><span class="lab">${esc(l.label)}</span><span class="cmp">${esc(l.demand)} ${esc(l.op)} ${esc(l.capacity)}</span><span class="st">${esc(l.status)}</span></div>`;
+      case "t": return `<div class="tw"><table class="rt"><thead><tr>${l.header.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${l.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      case "g": return `<figure>${chartSvg(l)}</figure>`;
+    }
+    return "";
+  }
+
+  function renderReport(r) {
+    const out = $("#report");
+    if (r.error) { out.innerHTML = `<div class="err" role="alert">Perhitungan gagal: ${esc(r.error)}. Periksa isian lalu tekan Hitung lagi.</div>`; return; }
+    const checks = [];
+    r.sections.forEach((s) => s.lines.forEach((l) => { if (l.t === "c") checks.push(l); }));
+    const ng = checks.filter((c) => !c.ok);
+    const date = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+    let h = `<header class="rh"><div><p class="eyebrow">Laporan perhitungan · SNI 2847:2019</p><h2>${esc(r.title)}</h2>
+      <dl class="meta">${r.project ? `<div><dt>Proyek</dt><dd>${esc(r.project)}</dd></div>` : ""}${r.element ? `<div><dt>Elemen</dt><dd>${esc(r.element)}</dd></div>` : ""}${r.engineer ? `<div><dt>Perencana</dt><dd>${esc(r.engineer)}</dd></div>` : ""}<div><dt>Tanggal</dt><dd>${date}</dd></div></dl></div>
+      <div class="verdict ${!checks.length ? "info" : r.allOk ? "ok" : "ng"}"><strong>${!checks.length ? "Hasil perhitungan" : r.allOk ? "Semua kontrol aman" : ng.length + " kontrol tidak memenuhi"}</strong><span>${checks.length ? checks.length + " kontrol diperiksa" : "tanpa kontrol kapasitas"}</span></div></header>`;
+    if (ng.length) h += `<ul class="nglist">${ng.map((c) => `<li><b>${esc(c.label)}</b>: ${esc(c.demand)} ${esc(c.op)} ${esc(c.capacity)} → ${esc(c.status)}</li>`).join("")}</ul>`;
+    r.sections.forEach((s) => { h += `<section class="rs"><h3>${esc(s.title)}</h3>${s.lines.map(lineHtml).join("")}</section>`; });
+    h += `<p class="foot">Hasil perhitungan wajib diperiksa oleh perencana yang berwenang. Dibuat dengan Hitung Beton.</p>`;
+    out.innerHTML = h;
+  }
+
+  function calc() {
+    if (!core) { renderReport({ error: "mesin perhitungan belum termuat" }); return; }
+    const m = MODULES[current];
+    const res = JSON.parse(core[m.fn](JSON.stringify(state[current])));
+    renderReport(res);
+    $("#actions").hidden = !!res.error;
+    if (window.matchMedia("(max-width: 900px)").matches) $("#report").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function renderAll() {
+    renderTabs(); renderForm(); calc();
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const h = (location.hash || "").replace("#", "");
+    if (MODULES[h]) current = h;
+    $("#calc").addEventListener("click", calc);
+    $("#reset").addEventListener("click", () => {
+      const s = {};
+      MODULES[current].fields.forEach((f) => { if (f.k) s[f.k] = f.v; });
+      if (MODULES[current].loads) s.loads = DEFAULT_LOADS.map((x) => Object.assign({}, x));
+      state[current] = s; save(); renderForm(); calc();
+    });
+    const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+    const pr = $("#print");
+    if (inFrame) pr.hidden = true; else pr.addEventListener("click", () => window.print());
+    window.addEventListener("hashchange", () => { const k = location.hash.replace("#", ""); if (MODULES[k] && k !== current) { current = k; renderAll(); } });
+    renderAll();
+    if ("serviceWorker" in navigator && !inFrame && (location.protocol === "https:" || location.hostname === "localhost")) {
+      navigator.serviceWorker.register("sw.js").then(() => { $("#offline").hidden = false; }).catch(() => {});
+    }
+  });
+})();

@@ -1,0 +1,115 @@
+@file:OptIn(ExperimentalJsExport::class)
+
+package id.beton.web
+
+import id.beton.core.*
+
+private fun d(o: dynamic, k: String, def: Double): Double {
+    val v = o[k]
+    if (v == null || v == undefined) return def
+    val s = v.toString().trim().replace(',', '.')
+    if (s.isEmpty()) return def
+    return s.toDoubleOrNull() ?: throw IllegalArgumentException("Nilai \"$k\" tidak valid")
+}
+private fun dn(o: dynamic, k: String): Double? {
+    val v = o[k]
+    if (v == null || v == undefined) return null
+    val s = v.toString().trim().replace(',', '.')
+    return if (s.isEmpty()) null else s.toDoubleOrNull() ?: throw IllegalArgumentException("Nilai \"$k\" tidak valid")
+}
+private fun i(o: dynamic, k: String, def: Int): Int = d(o, k, def.toDouble()).toInt()
+private fun ni(o: dynamic, k: String): Int? = dn(o, k)?.toInt()?.takeIf { it > 0 }
+private fun s(o: dynamic, k: String, def: String = ""): String { val v = o[k]; return if (v == null || v == undefined) def else v.toString() }
+private fun b(o: dynamic, k: String): Boolean = o[k] == true
+
+private fun info(o: dynamic) = ProjectInfo(s(o, "project"), s(o, "element"), s(o, "engineer"))
+private fun sys(o: dynamic) = FrameSystem.valueOf(s(o, "system", "SRPMK"))
+private fun mat(o: dynamic, fc: Double, fyt: Double) = Materials(fc = d(o, "fc", fc), fy = d(o, "fy", 420.0), fyt = d(o, "fyt", fyt))
+
+private fun obj(): dynamic = js("({})")
+private fun arr(list: List<dynamic>): dynamic { val a: dynamic = js("[]"); list.forEach { a.push(it) }; return a }
+
+private fun toJs(r: Report): String {
+    val o = obj()
+    o.title = r.title
+    o.project = r.project.project; o.element = r.project.element; o.engineer = r.project.engineer
+    o.allOk = r.allOk
+    o.sections = arr(r.sections.map { sec ->
+        val so = obj(); so.title = sec.title
+        so.lines = arr(sec.lines.map { l ->
+            val lo = obj()
+            when (l) {
+                is ReportLine.Value -> { lo.t = "v"; lo.label = l.label; lo.formula = l.formula; lo.value = l.value; lo.unit = l.unit }
+                is ReportLine.Note -> { lo.t = "n"; lo.text = l.text }
+                is ReportLine.Check -> { lo.t = "c"; lo.label = l.label; lo.demand = l.demand; lo.op = l.operator; lo.capacity = l.capacity; lo.ok = l.ok; lo.status = l.status }
+                is ReportLine.Table -> { lo.t = "t"; lo.header = arr(l.header.map { it }); lo.rows = arr(l.rows.map { r2 -> arr(r2.map { it }) }) }
+                is ReportLine.Chart -> {
+                    lo.t = "g"; lo.title = l.title; lo.xLabel = l.xLabel; lo.yLabel = l.yLabel
+                    lo.series = arr(l.series.map { se -> val x = obj(); x.name = se.name; x.dashed = se.dashed; x.xy = arr(se.xy.map { p -> arr(listOf(p.first, p.second)) }); x })
+                    lo.points = arr(l.points.map { p -> val x = obj(); x.name = p.name; x.x = p.x; x.y = p.y; x.ok = p.ok; x })
+                }
+            }
+            lo
+        })
+        so
+    })
+    return JSON.stringify(o)
+}
+
+private fun run(json: String, f: (dynamic) -> Report): String = try {
+    toJs(f(JSON.parse(json)))
+} catch (e: Throwable) {
+    val o = obj(); o.error = e.message ?: e.toString(); JSON.stringify(o)
+}
+
+@JsExport fun hitungBalok(json: String): String = run(json) { o ->
+    BeamCalculator.calculate(BeamInput(
+        project = info(o), system = sys(o), m = mat(o, 25.0, 280.0),
+        b = d(o, "b", 300.0), h = d(o, "h", 500.0), cover = d(o, "cover", 40.0), dStirrup = d(o, "ds", 10.0),
+        db = d(o, "db", 16.0), legs = i(o, "legs", 2), ln = d(o, "ln", 5.0), support = SupportType.valueOf(s(o, "support", "BOTH_ENDS")),
+        muNegSupport = d(o, "muNegS", 0.0), muPosSupport = d(o, "muPosS", 0.0), muPosField = d(o, "muPosF", 0.0), muNegField = d(o, "muNegF", 0.0),
+        vuSupport = d(o, "vuS", 0.0), vuField = d(o, "vuF", 0.0), wu = d(o, "wu", 0.0), tu = d(o, "tu", 0.0),
+        nTopSupport = ni(o, "nTopS"), nBotSupport = ni(o, "nBotS"), nTopField = ni(o, "nTopF"), nBotField = ni(o, "nBotF"),
+        sSupport = dn(o, "sS"), sField = dn(o, "sF"),
+    )).report
+}
+
+@JsExport fun hitungKolom(json: String): String = run(json) { o ->
+    val shape = s(o, "shape", "RECT")
+    val circ = shape != "RECT"
+    val loads = mutableListOf<ColumnLoad>()
+    val la = o.loads
+    val n = (la.length as Int)
+    for (k in 0 until n) {
+        val l = la[k]
+        loads += ColumnLoad(s(l, "name", "Komb. ${k + 1}").ifBlank { "Komb. ${k + 1}" }, d(l, "pu", 0.0), d(l, "mux", 0.0), d(l, "muy", 0.0), d(l, "vux", 0.0), d(l, "vuy", 0.0))
+    }
+    ColumnCalculator.calculate(ColumnInput(
+        project = info(o), system = sys(o), m = mat(o, 30.0, 420.0), circular = circ, spiral = shape == "SPIRAL",
+        b = d(o, "b", 500.0), h = if (circ) d(o, "b", 500.0) else d(o, "h", 500.0), cover = d(o, "cover", 40.0),
+        dTie = d(o, "dt", 10.0), db = d(o, "db", 19.0), nb = if (circ) 2 else i(o, "nb", 4).coerceAtLeast(2), nh = if (circ) 2 else i(o, "nh", 4).coerceAtLeast(2),
+        nCircle = i(o, "nc", 8), legsX = i(o, "legsX", 4), legsY = i(o, "legsY", 4), lu = d(o, "lu", 3.5), k = d(o, "k", 1.0),
+        sumMnb = d(o, "sumMnb", 0.0), sUser = dn(o, "s"), loads = loads,
+    )).report
+}
+
+@JsExport fun hitungPelat(json: String): String = run(json) { o ->
+    val r = SlabInput(
+        project = info(o), m = Materials(fc = d(o, "fc", 25.0), fy = d(o, "fy", 420.0)),
+        lx = d(o, "lx", 3.0), ly = d(o, "ly", 4.0), h = d(o, "h", 120.0), cover = d(o, "cover", 20.0), db = d(o, "db", 10.0),
+        endsX = StripEnds.valueOf(s(o, "endsX", "FIX_FIX")), endsY = StripEnds.valueOf(s(o, "endsY", "FIX_FIX")),
+        sdl = d(o, "sdl", 0.0), ll = d(o, "ll", 0.0), mlx = dn(o, "mlx"), mly = dn(o, "mly"), mtx = dn(o, "mtx"), mty = dn(o, "mty"),
+        sUserX = dn(o, "sx"), sUserY = dn(o, "sy"),
+    )
+    require(r.ly >= r.lx) { "ly harus ≥ lx (lx = bentang pendek)" }
+    SlabCalculator.calculate(r).report
+}
+
+@JsExport fun hitungPenyaluran(json: String): String = run(json) { o ->
+    DevelopmentCalculator.calculate(DevelopmentInput(
+        project = info(o), m = Materials(fc = d(o, "fc", 25.0), fy = d(o, "fy", 420.0)),
+        db = d(o, "db", 16.0), cover = d(o, "cover", 40.0), spacing = d(o, "spacing", 100.0), ktr = d(o, "ktr", 0.0),
+        topBar = b(o, "top"), coating = Coating.valueOf(s(o, "coating", "NONE")), sideCoverHook = b(o, "sideCover"),
+        confinedHook = b(o, "confined"), asRatio = d(o, "asRatio", 1.0), spliceFraction = d(o, "frac", 1.0),
+    )).report
+}

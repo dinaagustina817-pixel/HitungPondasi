@@ -49,3 +49,18 @@ menurut SNI 2847:2019, dengan laporan PDF langkah demi langkah seperti Hitung Po
 ```
 
 APK tersedia di GitHub Actions sebagai artifact `HitungBeton-apk`.
+
+## Versi web (tanpa unduh, bisa offline)
+
+`beton-web/` mengompilasi mesin perhitungan `beton-core` yang sama ke JavaScript dan menyajikannya sebagai
+aplikasi web progresif (PWA). Setelah dibuka sekali, aplikasi tersimpan di peramban dan tetap berjalan tanpa internet;
+di HP bisa dipasang ke layar utama ("Tambahkan ke layar utama"). Laporan dicetak / disimpan PDF dari tombol
+*Cetak / simpan PDF*.
+
+```
+./gradlew :beton-web:site     # hasil di beton-web/build/site
+```
+
+Workflow `pages.yml` menerbitkan situs ke GitHub Pages pada setiap push ke `main`
+(aktifkan sekali di Settings → Pages → Source: **GitHub Actions**). Alamatnya:
+https://dinaagustina817-pixel.github.io/HitungPondasi/
